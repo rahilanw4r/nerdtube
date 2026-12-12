@@ -4,3 +4,4 @@ import kotlinx.serialization.Serializable
 @Serializable data object BrowseRoute
 @Serializable data object SearchRoute
 @Serializable data object LibraryRoute
+@Serializable data object SettingsRoute

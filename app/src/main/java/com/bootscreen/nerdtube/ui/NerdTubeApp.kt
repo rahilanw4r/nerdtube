@@ -30,7 +30,9 @@ fun NerdTubeApp() {
             TopAppBar(
                 title = { Text("NerdTube", style = MaterialTheme.typography.titleLarge) },
                 actions = {
-                    IconButton(onClick = { /* Settings screen arrives in Milestone 7. */ }) {
+                    IconButton(onClick = {
+                        navController.navigate(SettingsRoute) { launchSingleTop = true }
+                    }) {
                         Icon(Icons.Outlined.Settings, contentDescription = "Settings")
                     }
                 }
@@ -73,6 +75,9 @@ fun NerdTubeApp() {
             }
             composable<LibraryRoute> {
                 EmptyDestinationScreen("YOUR LIBRARY", "Keep what matters.", "Liked videos, watch history and your Watch later list will live here.")
+            }
+            composable<SettingsRoute> {
+                EmptyDestinationScreen("PREFERENCES", "Make it yours.", "Theme, thumbnail preferences and dataset information will be available here.")
             }
         }
     }
