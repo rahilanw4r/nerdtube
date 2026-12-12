@@ -74,7 +74,7 @@ fun ImportGate(state: ImportState, onRetry: () -> Unit) {
                     val step = (state as? ImportState.Importing)?.step ?: "Starting"
                     Text("Preparing your catalogue", style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "The library is being installed on this device. This only happens on first launch.",
+                        "The catalogue is being installed on this device. Once ready, browsing and search work offline.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
