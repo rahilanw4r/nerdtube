@@ -4,7 +4,7 @@ A minimal, fast native Android app for browsing the long-form YouTube videos tha
 
 NerdTube is an independent, unofficial app. Its data comes from the public HackerTube dataset (https://hackertube.org, by Andrej Karpathy). NerdTube is not affiliated with him, Hacker News, or YouTube. Use the name **NerdTube** and its own identity everywhere (app name, package, icon, store listing).
 
-App name: **NerdTube**. Suggested package name: `com.rahilanw4r.nerdtube`.
+App name: **NerdTube**. Suggested package name: `com.bootscreen.nerdtube`.
 
 ---
 
