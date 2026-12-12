@@ -66,10 +66,23 @@ jobs:
           python scripts/build_similarity.py app/src/main/assets/hackertube-data.zip app/src/main/assets/similar_videos.jsonl
       - name: Build debug APK, minified release APK and release bundle
         run: gradle assembleDebug assembleRelease bundleRelease
-      - name: Verify catalogue assets are packaged in the APK
+      - name: Verify dataset and similarity index in every Android package
         run: |
-          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -F "assets/hackertube-data.zip"
-          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -F "assets/similar_videos.jsonl"
+          set -euo pipefail
+          DEBUG_APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          RELEASE_APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          RELEASE_AAB="$(find app/build/outputs/bundle/release -maxdepth 1 -name '*.aab' -print -quit)"
+          test -n "$DEBUG_APK"
+          test -n "$RELEASE_APK"
+          test -n "$RELEASE_AAB"
+          for package in "$DEBUG_APK" "$RELEASE_APK"; do
+            unzip -Z1 "$package" | grep -Fx "assets/hackertube-data.zip"
+            unzip -Z1 "$package" | grep -Fx "assets/similar_videos.jsonl"
+            unzip -p "$package" assets/hackertube-data.zip | sha256sum | grep -F "c61bd220d1f3899152f63e6b159eece612f4da49727cc9e970bebba70279892e"
+          done
+          unzip -Z1 "$RELEASE_AAB" | grep -Fx "base/assets/hackertube-data.zip"
+          unzip -Z1 "$RELEASE_AAB" | grep -Fx "base/assets/similar_videos.jsonl"
+          unzip -p "$RELEASE_AAB" base/assets/hackertube-data.zip | sha256sum | grep -F "c61bd220d1f3899152f63e6b159eece612f4da49727cc9e970bebba70279892e"
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
