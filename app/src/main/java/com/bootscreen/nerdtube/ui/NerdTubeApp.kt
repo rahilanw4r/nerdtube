@@ -120,6 +120,7 @@ private fun NerdTubeScaffold() {
                 NavigationBarItem(destination?.hasRoute<LibraryRoute>() == true, { navController.navigate(LibraryRoute) { popUpTo<HomeRoute> { saveState = true }; launchSingleTop = true; restoreState = true } }, { Icon(Icons.Outlined.BookmarkBorder, contentDescription = "Library") }, label = { Text("Library") })
             }
         }
+        },
     ) { padding ->
         NavHost(navController, startDestination = HomeRoute, modifier = Modifier.padding(padding)) {
             composable<HomeRoute> { HomeScreen(repository) { navController.navigate(DetailRoute(it)) } }
