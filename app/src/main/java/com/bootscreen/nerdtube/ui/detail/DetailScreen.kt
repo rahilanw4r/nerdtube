@@ -40,13 +40,16 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.bootscreen.nerdtube.data.MentionEntity
 import com.bootscreen.nerdtube.data.NerdTubeDao
 import com.bootscreen.nerdtube.data.VideoEntity
+import com.bootscreen.nerdtube.data.SimilarVideosIndex
+import com.bootscreen.nerdtube.ui.components.VideoRow
 import kotlinx.coroutines.launch
 
 @Composable
-fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit) {
+fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick: (String) -> Unit) {
     val context = LocalContext.current
     var video by remember(vid) { mutableStateOf<VideoEntity?>(null) }
     var comments by remember(vid) { mutableStateOf<List<MentionEntity>>(emptyList()) }
+    var similarVideos by remember(vid) { mutableStateOf<List<VideoEntity>>(emptyList()) }
     var loading by remember(vid) { mutableStateOf(true) }
     var isLiked by remember(vid) { mutableStateOf(false) }
     var isWatchLater by remember(vid) { mutableStateOf(false) }
@@ -56,6 +59,9 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit) {
         loading = true
         video = dao.video(vid)
         comments = dao.recommendationsFor(vid)
+        val similarIds = SimilarVideosIndex.relatedVideoIds(context, vid)
+        val similarById = if (similarIds.isEmpty()) emptyMap() else dao.videosByIds(similarIds).associateBy { it.vid }
+        similarVideos = similarIds.mapNotNull { similarById[it] }.filter { it.vid != vid && it.shelfLife != "news" }
         dao.recordWatch(vid, System.currentTimeMillis())
         val saved = dao.libraryEntry(vid)
         isLiked = saved?.likedAt != null
@@ -149,6 +155,19 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit) {
                 }
                 val years = listOfNotNull(item.hnFirstYear?.toString(), item.hnLastYear?.toString()).distinct().joinToString(" – ")
                 if (years.isNotBlank()) Text("Recommended on Hacker News: $years", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (similarVideos.isNotEmpty()) {
+            item {
+                Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Divider()
+                    Spacer(Modifier.height(6.dp))
+                    Text("MORE LIKE THIS", style = MaterialTheme.typography.titleLarge)
+                    Text("Nearest neighbours from the dataset's on-device video embeddings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            items(similarVideos, key = { "similar-${it.vid}" }) { related ->
+                VideoRow(related) { onVideoClick(related.vid) }
             }
         }
         item {
