@@ -19,3 +19,12 @@
 - The embeddings matrix is not imported into Room in this milestone. It is retained for a future semantic-search decision; v1 search remains planned as SQLite FTS.
 - YouTube descriptions, duration, publication date, view/like counts and availability are not present in this export and must not be fabricated. Playback and thumbnails use the documented YouTube embed and image URLs.
 - Dataset attribution: HackerTube and open-index/hacker-news; ODC-By 1.0. HN comment authors retain authorship of their comments.
+
+## Milestone 3 — Home and Browse
+
+- Home is driven entirely by the imported Room dataset: high recommendation score, a smaller-recommender "Hidden gems" section, and most-discussed videos.
+- Browse supports title/channel/summary/reason keyword filtering, content type, primary topic, and sorting by dataset score, mention count, recommender count, or latest HN recommendation activity.
+- The dataset does not contain a reliable YouTube upload date or duration. The UI therefore does not invent either and labels the date-based sort as recent Hacker News activity, not recent uploads.
+- Thumbnails use the standard YouTube image endpoint derived from the dataset video ID and are loaded with Coil. Videos are not downloaded or re-hosted.
+- Browse uses bounded result batches with a Load more control. Search remains a simple local LIKE query in this milestone; proper SQLite FTS5 is Milestone 5.
+- Video detail navigation and playback are intentionally deferred to Milestone 4.
