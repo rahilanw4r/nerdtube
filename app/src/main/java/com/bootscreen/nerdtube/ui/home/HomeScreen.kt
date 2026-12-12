@@ -1,4 +1,5 @@
 package com.bootscreen.nerdtube.ui.home
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,7 +12,7 @@ import com.bootscreen.nerdtube.data.VideoEntity
 import com.bootscreen.nerdtube.ui.components.VideoRow
 
 @Composable
-fun HomeScreen(dao: NerdTubeDao) {
+fun HomeScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
     var picks by remember { mutableStateOf<List<VideoEntity>>(emptyList()) }
     var hidden by remember { mutableStateOf<List<VideoEntity>>(emptyList()) }
     var discussed by remember { mutableStateOf<List<VideoEntity>>(emptyList()) }
@@ -33,15 +34,15 @@ fun HomeScreen(dao: NerdTubeDao) {
         if (!loading && picks.isEmpty()) item { Text("No videos found. Check that the dataset finished importing.") }
         if (picks.isNotEmpty()) {
             item { Heading("Highly recommended", "Strong recommendation signals from Hacker News.") }
-            items(picks, key = { it.vid }) { VideoRow(it) }
+            items(picks, key = { it.vid }) { VideoRow(it) { onVideoClick(it.vid) } }
         }
         if (hidden.isNotEmpty()) {
             item { Heading("Hidden gems", "Worth exploring, with a smaller recommendation footprint.") }
-            items(hidden, key = { "hidden-" + it.vid }) { VideoRow(it) }
+            items(hidden, key = { "hidden-" + it.vid }) { VideoRow(it) { onVideoClick(it.vid) } }
         }
         if (discussed.isNotEmpty()) {
             item { Heading("Often discussed", "Videos appearing in the most Hacker News conversations.") }
-            items(discussed, key = { "discussed-" + it.vid }) { VideoRow(it) }
+            items(discussed, key = { "discussed-" + it.vid }) { VideoRow(it) { onVideoClick(it.vid) } }
         }
     }
 }
