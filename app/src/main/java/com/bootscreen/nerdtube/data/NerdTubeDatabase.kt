@@ -117,7 +117,7 @@ interface NerdTubeDao {
     suspend fun watchHistory(limit: Int = 100): List<VideoEntity>
 }
 
-@Database(entities = [VideoEntity::class, MentionEntity::class, RelatedVideoEntity::class, TaxonomyAreaEntity::class, TaxonomyCategoryEntity::class, TaxonomyCategoryEntity::class, DatasetStateEntity::class, LibraryEntryEntity::class], version = 3, exportSchema = false)
+@Database(entities = [VideoEntity::class, MentionEntity::class, RelatedVideoEntity::class, TaxonomyAreaEntity::class, TaxonomyCategoryEntity::class, DatasetStateEntity::class, LibraryEntryEntity::class], version = 3, exportSchema = false)
 abstract class NerdTubeDatabase : RoomDatabase() {
     abstract fun dao(): NerdTubeDao
     companion object {
