@@ -37,3 +37,12 @@
 - The detail screen displays only fields present in the installed HackerTube export: title, channel, summary, recommendation rationale, content type, level, primary topic, tags, HN recommendation counts and year range. It does not fabricate duration, upload date, view count, or availability.
 - Recommendation comments are loaded from the local Room mentions table and attributed to their Hacker News author, month and story title. Each entry links to its original HN discussion URL; the featured comment can link directly to its comment ID.
 - The app can open the original YouTube URL externally as a fallback. Internet permission is required for remote thumbnails and embedded playback; catalogue metadata and comments remain local/offline.
+
+
+## Milestone 5 — indexed search
+- Search uses SQLite FTS5 through AndroidX's bundled SQLite driver, avoiding dependence on the device manufacturer's SQLite build.
+- Separate FTS5 indexes cover video metadata and the full text of Hacker News recommendation mentions. SQLite triggers keep both indexes synchronized with Room inserts, updates and deletes.
+- The 1-to-2 database migration backfills both indexes for existing installs; new installs create the indexes after Room creates the base tables.
+- User input is tokenized into quoted AND-prefix terms. Raw FTS operators and column expressions are not accepted from user input.
+- Search ranking uses FTS5 BM25 relevance. Browse filters and sorting remain available; blank Browse queries use the normal catalogue query.
+- Search is local and works offline. This is lexical full-text search, not semantic/vector search.

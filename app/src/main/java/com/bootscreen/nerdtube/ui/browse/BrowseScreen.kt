@@ -10,8 +10,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.bootscreen.nerdtube.data.NerdTubeDao
+import com.bootscreen.nerdtube.data.SearchQueryBuilder
 import com.bootscreen.nerdtube.data.VideoEntity
 import com.bootscreen.nerdtube.ui.components.VideoRow
+import kotlinx.coroutines.delay
 
 @Composable
 fun BrowseScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
@@ -25,11 +27,15 @@ fun BrowseScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var limit by remember { mutableIntStateOf(30) }
     var sortMenu by remember { mutableStateOf(false) }
-
     LaunchedEffect(dao) { types = dao.contentTypes(); topics = dao.topics() }
     LaunchedEffect(type, topic, sort, query, limit) {
         loading = true
-        videos = runCatching { dao.browseVideos(type, topic, query.trim(), sort, limit, 0) }.getOrDefault(emptyList())
+        delay(120)
+        val match = SearchQueryBuilder.build(query)
+        videos = runCatching {
+            if (match.isBlank()) dao.browseVideos(type, topic, sort, limit, 0)
+            else dao.searchVideos(match, type, topic, sort, limit, 0)
+        }.getOrDefault(emptyList())
         loading = false
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -37,7 +43,7 @@ fun BrowseScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
             Text("THE CATALOGUE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             Text("Browse the long-form.", style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(10.dp))
-            OutlinedTextField(query, { query = it; limit = 30 }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search titles, channels and topics") })
+            OutlinedTextField(query, { query = it; limit = 30 }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search titles, channels, topics and discussions") })
         }
         item {
             Text("TYPE", style = MaterialTheme.typography.labelMedium)

@@ -44,7 +44,7 @@ Facts about the original site, which our app should mirror in spirit:
 ### v1 (MVP)
 - **Home:** daily mix of classics, hidden gems and recent favorites (can be a seeded random pick per day).
 - **Browse:** Longs, Categories, filters by type and decade, sort options.
-- **Search:** full-text search over title, channel, topics and comments (SQLite FTS5).
+- **Search:** ranked SQLite FTS5 search over titles, channels, topics, summaries and Hacker News recommendation comments.
 - **Video detail:** player, metadata, topics, and the HN comments that recommended it with links to the original HN threads.
 - **Library, all local:** Liked, History, Watch later.
 - **Settings:** thumbnail style, theme (system/light/dark), clear history, dataset info and attribution.
