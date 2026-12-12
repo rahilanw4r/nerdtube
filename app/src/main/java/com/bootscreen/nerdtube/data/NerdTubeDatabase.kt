@@ -20,7 +20,6 @@ interface NerdTubeDao {
     @Query("SELECT * FROM dataset_state WHERE id = 1") suspend fun datasetState(): DatasetStateEntity?
     @Query("SELECT COUNT(*) FROM videos") suspend fun videoCount(): Int
     @Query("SELECT COUNT(*) FROM mentions") suspend fun mentionCount(): Int
-    @Query("SELECT * FROM videos WHERE shelfLife != 'news' AND hnRecommenders > 0 ORDER BY score DESC LIMIT :limit") suspend fun recommendedVideos(limit: Int): List<VideoEntity>
     @Query("SELECT * FROM videos WHERE vid = :vid LIMIT 1") suspend fun video(vid: String): VideoEntity?
     @Query("SELECT * FROM videos WHERE vid IN (:ids)") suspend fun videosByIds(ids: List<String>): List<VideoEntity>
     @Query("SELECT DISTINCT contentType FROM videos WHERE contentType != '' ORDER BY contentType") suspend fun contentTypes(): List<String>
@@ -45,9 +44,7 @@ interface NerdTubeDao {
             FROM related_videos rv
             INNER JOIN library_entries le ON le.vid = rv.vid
             WHERE le.likedAt IS NOT NULL OR le.watchLaterAt IS NOT NULL OR le.lastWatchedAt IS NOT NULL
-
             UNION ALL
-
             SELECT rv.vid,
                 rv.sharedRecommenders * (
                     CASE WHEN le.likedAt IS NOT NULL THEN 3
@@ -104,6 +101,9 @@ interface NerdTubeDao {
     @Query("UPDATE library_entries SET lastWatchedAt = NULL WHERE vid = :vid")
     suspend fun clearHistoryFor(vid: String)
 
+    @Query("SELECT COUNT(*) FROM library_entries WHERE lastWatchedAt IS NOT NULL")
+    suspend fun historyCount(): Int
+
     @Query("""SELECT videos.* FROM videos INNER JOIN library_entries ON videos.vid = library_entries.vid
         WHERE library_entries.likedAt IS NOT NULL ORDER BY library_entries.likedAt DESC""")
     suspend fun likedVideos(): List<VideoEntity>
@@ -117,7 +117,7 @@ interface NerdTubeDao {
     suspend fun watchHistory(limit: Int = 100): List<VideoEntity>
 }
 
-@Database(entities = [VideoEntity::class, MentionEntity::class, RelatedVideoEntity::class, TaxonomyAreaEntity::class, TaxonomyCategoryEntity::class, DatasetStateEntity::class, LibraryEntryEntity::class], version = 3, exportSchema = false)
+@Database(entities = [VideoEntity::class, MentionEntity::class, RelatedVideoEntity::class, TaxonomyAreaEntity::class, TaxonomyCategoryEntity::class, TaxonomyCategoryEntity::class, DatasetStateEntity::class, LibraryEntryEntity::class], version = 3, exportSchema = false)
 abstract class NerdTubeDatabase : RoomDatabase() {
     abstract fun dao(): NerdTubeDao
     companion object {
