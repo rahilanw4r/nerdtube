@@ -15,6 +15,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -28,7 +29,7 @@ jobs:
         run: |
           mkdir -p app/src/main/assets
           if [ ! -s app/src/main/assets/hackertube-data.zip ]; then
-            curl --fail --location --retry 3 --output app/src/main/assets/hackertube-data.zip https://hackertube.org/download/hackertube-data.zip
+            curl --fail --location --connect-timeout 30 --max-time 900 --retry 3 --retry-all-errors --retry-delay 5 --output app/src/main/assets/hackertube-data.zip https://hackertube.org/download/hackertube-data.zip
           else
             echo "Using the versioned dataset already checked out from the repository."
           fi
