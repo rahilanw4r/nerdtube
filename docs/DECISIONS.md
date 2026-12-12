@@ -4,12 +4,10 @@
 - Kotlin DSL with Kotlin 2.2.20 and the Compose compiler plugin.
 - Android Gradle Plugin 8.13.0, Gradle 8.13 and JDK 17.
 - Navigation Compose typed routes backed by Kotlin serialization.
-- Defer dependency injection until repositories and feature dependencies exist.
-- Use a restrained evergreen accent over neutral light and dark surfaces. Refine against real content during UI milestones.
-- No dataset models, importer, database or networking code is introduced here. Read the published DATA.md before Milestone 2.
+- Use a restrained evergreen accent over neutral light and dark surfaces.
 
 ## Milestone 2 — HackerTube dataset and local persistence
-- Schema source: the supplied official DATA.md inside the export dated 2026-10-31.
+- Schema source: the official DATA.md inside the export dated 2026-10-31.
 - Room stores documented video fields, recommendation mentions, co-recommendation edges, taxonomy and import metadata.
 - The importer reads the ZIP from app assets and writes records in one Room transaction, with mentions and related edges inserted in batches of 500.
 - CI downloads the pinned official archive, verifies its SHA-256 and packages it into the APK. The binary archive is not committed as a Git blob.
@@ -65,9 +63,13 @@
 
 ## Milestone 11 — release preparation
 - Release builds enable R8 code shrinking and resource shrinking using Android's optimized default ProGuard configuration.
-- Custom ProGuard rules are intentionally narrow: preserve source/line metadata for crash diagnostics. Room and Kotlin serialization use generated implementations; the player uses WebView without a JavaScript bridge.
-- CI builds both debug and minified release APKs, uploads them as separate artifacts, and runs unit tests.
-- The release artifact is unsigned. Signing keys must be supplied through protected CI secrets or a secure local release environment and must never be committed to the repository.
+- Custom ProGuard rules preserve source/line metadata for crash diagnostics. Room and Kotlin serialization use generated implementations; the player uses WebView without a JavaScript bridge.
+- CI builds debug and minified release APKs and runs unit tests.
+- Release artifacts are unsigned. Signing keys must be supplied through protected CI secrets or a secure local release environment and must never be committed.
 - Added a privacy policy draft and Play Store listing draft. Before publication, the developer must host the policy publicly, add a monitored support/privacy contact, complete Play Console Data safety declarations, and review all store assets.
 - The privacy policy distinguishes local app storage from information Google/YouTube may process when thumbnails or embedded playback are requested.
 - Passing CI is not a substitute for manual testing of the minified release on physical devices.
+
+## Milestone 12 — Play distribution package
+- CI also builds the Android App Bundle (AAB) using bundleRelease and uploads it as a separate unsigned artifact alongside debug and release APKs.
+- The AAB is a packaging validation artifact, not a Play-uploadable signed release. Configure protected signing credentials and verify the signed AAB before any store submission.
