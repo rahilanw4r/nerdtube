@@ -11,44 +11,38 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.bootscreen.nerdtube.data.NerdTubeDao
-import com.bootscreen.nerdtube.data.SearchQueryBuilder
-import com.bootscreen.nerdtube.data.VideoEntity
-import androidx.sqlite.db.SimpleSQLiteQuery
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bootscreen.nerdtube.data.CatalogueRepository
 import com.bootscreen.nerdtube.ui.components.VideoRow
-import kotlinx.coroutines.delay
 
 @Composable
-fun SearchScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
-    var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<VideoEntity>>(emptyList()) }
-    var loading by remember { mutableStateOf(false) }
-    var searched by remember { mutableStateOf(false) }
-    LaunchedEffect(query, dao) {
-        val match = SearchQueryBuilder.build(query)
-        if (match.isBlank()) { results = emptyList(); loading = false; searched = false; return@LaunchedEffect }
-        loading = true
-        delay(220)
-        val sql = "SELECT videos.* FROM videos INNER JOIN (SELECT vid, MIN(relevance) AS relevance FROM (SELECT vid, bm25(video_search) AS relevance FROM video_search WHERE video_search MATCH ? UNION ALL SELECT vid, bm25(mention_search) AS relevance FROM mention_search WHERE mention_search MATCH ?) GROUP BY vid) matches ON matches.vid = videos.vid WHERE videos.shelfLife != 'news' ORDER BY matches.relevance ASC, videos.score DESC LIMIT 60"
-        results = runCatching { dao.searchVideos(SimpleSQLiteQuery(sql, arrayOf(match, match))) }.getOrDefault(emptyList())
-        loading = false
-        searched = true
-    }
+fun SearchScreen(repository: CatalogueRepository, onVideoClick: (String) -> Unit) {
+    val vm: SearchViewModel = viewModel(factory = SearchViewModel.factory(repository))
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text("SEARCH THE CATALOGUE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            Text("Find something worth your time.", style = MaterialTheme.typography.headlineMedium)
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(top = 10.dp), singleLine = true, placeholder = { Text("Videos, people, topics or HN comments") })
-            Text("Search includes titles, channels, summaries, topics and recommendation discussions.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Search", style = MaterialTheme.typography.headlineMedium)
+            OutlinedTextField(
+                value = vm.query,
+                onValueChange = vm::onQueryChange,
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                singleLine = true,
+                placeholder = { Text("Titles, channels, topics or HN comments") }
+            )
         }
-        if (loading) item { CircularProgressIndicator() }
-        if (searched && !loading) {
-            item { Text("${results.size} results · ranked by relevance", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            if (results.isEmpty()) item { Text("No matches. Try fewer or different keywords.") }
-            items(results, key = { it.vid }) { video -> VideoRow(video) { onVideoClick(video.vid) } }
+        if (vm.loading) item { CircularProgressIndicator() }
+        if (vm.searched && !vm.loading) {
+            item {
+                Text(
+                    "${vm.results.size} results · ranked by relevance",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (vm.results.isEmpty()) item { Text("No matches. Try fewer or different keywords.") }
+            items(vm.results, key = { it.vid }) { video -> VideoRow(video) { onVideoClick(video.vid) } }
         }
     }
 }

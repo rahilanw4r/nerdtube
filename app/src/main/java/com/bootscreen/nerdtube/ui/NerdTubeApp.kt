@@ -9,10 +9,19 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalContext
+import com.bootscreen.nerdtube.data.AppPreferences
+import com.bootscreen.nerdtube.data.CatalogueRepository
 import com.bootscreen.nerdtube.data.DatabaseProvider
+import com.bootscreen.nerdtube.data.ImportState
+import com.bootscreen.nerdtube.data.ImportStatus
+import com.bootscreen.nerdtube.ui.components.LocalMiddleFrameThumbnails
 import com.bootscreen.nerdtube.ui.home.HomeScreen
 import com.bootscreen.nerdtube.ui.browse.BrowseScreen
 import com.bootscreen.nerdtube.ui.search.SearchScreen
@@ -29,15 +38,29 @@ import com.bootscreen.nerdtube.ui.detail.DetailScreen
 import com.bootscreen.nerdtube.ui.library.LibraryScreen
 import com.bootscreen.nerdtube.ui.settings.SettingsScreen
 
+@Composable
+fun NerdTubeApp(onRetryImport: () -> Unit) {
+    val importState by ImportStatus.state.collectAsStateWithLifecycle()
+    if (importState !is ImportState.Ready) {
+        ImportGate(importState, onRetryImport)
+    } else {
+        NerdTubeScaffold()
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NerdTubeApp() {
+private fun NerdTubeScaffold() {
     val navController = rememberNavController()
     val context = LocalContext.current
     val dao = remember(context) { DatabaseProvider.get(context).dao() }
+    val repository = remember(dao) { CatalogueRepository(dao) }
+    val preferences = remember(context) { AppPreferences(context) }
+    var middleFrame by remember { mutableStateOf(preferences.middleFrameThumbnails) }
     val entry by navController.currentBackStackEntryAsState()
     val destination = entry?.destination
     val isDetail = destination?.hasRoute<DetailRoute>() == true
+    CompositionLocalProvider(LocalMiddleFrameThumbnails provides middleFrame) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -64,15 +87,22 @@ fun NerdTubeApp() {
         }
     ) { padding ->
         NavHost(navController, startDestination = HomeRoute, modifier = Modifier.padding(padding)) {
-            composable<HomeRoute> { HomeScreen(dao) { navController.navigate(DetailRoute(it)) } }
-            composable<BrowseRoute> { BrowseScreen(dao) { navController.navigate(DetailRoute(it)) } }
+            composable<HomeRoute> { HomeScreen(repository) { navController.navigate(DetailRoute(it)) } }
+            composable<BrowseRoute> { BrowseScreen(repository) { navController.navigate(DetailRoute(it)) } }
             composable<DetailRoute> { backStackEntry ->
                 val route = backStackEntry.toRoute<DetailRoute>()
                 DetailScreen(dao, route.vid, onBack = { navController.popBackStack() }, onVideoClick = { navController.navigate(DetailRoute(it)) })
             }
-            composable<SearchRoute> { SearchScreen(dao) { navController.navigate(DetailRoute(it)) } }
+            composable<SearchRoute> { SearchScreen(repository) { navController.navigate(DetailRoute(it)) } }
             composable<LibraryRoute> { LibraryScreen(dao) { navController.navigate(DetailRoute(it)) } }
-            composable<SettingsRoute> { SettingsScreen(dao) }
+            composable<SettingsRoute> {
+                SettingsScreen(
+                    dao,
+                    middleFrameThumbnails = middleFrame,
+                    onMiddleFrameThumbnailsChange = { middleFrame = it; preferences.middleFrameThumbnails = it }
+                )
+            }
         }
+    }
     }
 }

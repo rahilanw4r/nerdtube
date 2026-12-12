@@ -17,10 +17,12 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.bootscreen.nerdtube.R
 import com.bootscreen.nerdtube.data.VideoEntity
+import com.bootscreen.nerdtube.data.thumbnailUrl
 
 @Composable
 fun VideoRow(video: VideoEntity, onClick: () -> Unit = {}) {
     val context = LocalContext.current
+    val middleFrame = LocalMiddleFrameThumbnails.current
     Column(
         Modifier.fillMaxWidth()
             .animateContentSize()
@@ -29,7 +31,7 @@ fun VideoRow(video: VideoEntity, onClick: () -> Unit = {}) {
     ) {
         AsyncImage(
             model = ImageRequest.Builder(context)
-                .data("https://i.ytimg.com/vi/${video.vid}/hqdefault.jpg")
+                .data(thumbnailUrl(video.vid, middleFrame))
                 .crossfade(true)
                 .build(),
             placeholder = painterResource(R.drawable.thumbnail_placeholder),

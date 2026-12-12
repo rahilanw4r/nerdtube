@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -92,11 +92,6 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
         contentPadding = PaddingValues(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            OutlinedButton(onClick = onBack, modifier = Modifier.padding(start = 16.dp, top = 8.dp)) {
-                Text("← Back")
-            }
-        }
         item {
             if (item.vid.matches(Regex("^[A-Za-z0-9_-]{11}$"))) {
                 YouTubeEmbed(vid = item.vid)
@@ -170,7 +165,7 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
         if (similarVideos.isNotEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Divider()
+                    HorizontalDivider()
                     Spacer(Modifier.height(6.dp))
                     Text("MORE LIKE THIS", style = MaterialTheme.typography.titleLarge)
                     Text("Nearest neighbours from the dataset's on-device video embeddings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -182,7 +177,7 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
         }
         item {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Divider()
+                HorizontalDivider()
                 Spacer(Modifier.height(6.dp))
                 Text("THE HACKER NEWS DISCUSSION", style = MaterialTheme.typography.titleLarge)
                 Text(
@@ -229,7 +224,7 @@ private fun RecommendationComment(comment: MentionEntity, onOpen: () -> Unit) {
             Text("Context: ${comment.why}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         OutlinedButton(onClick = onOpen) { Text("Open Hacker News thread") }
-        Divider()
+        HorizontalDivider()
     }
 }
 

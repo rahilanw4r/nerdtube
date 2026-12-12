@@ -59,7 +59,6 @@ fun LibraryScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("YOUR LIBRARY", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             Text("Keep what matters.", style = MaterialTheme.typography.headlineMedium)
             Text("Saved videos and your viewing history stay on this device.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

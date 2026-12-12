@@ -13,6 +13,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,7 +33,11 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun SettingsScreen(dao: NerdTubeDao) {
+fun SettingsScreen(
+    dao: NerdTubeDao,
+    middleFrameThumbnails: Boolean,
+    onMiddleFrameThumbnailsChange: (Boolean) -> Unit
+) {
     var dataset by remember { mutableStateOf<DatasetStateEntity?>(null) }
     var historyCount by remember { mutableStateOf(0) }
     var showClearDialog by remember { mutableStateOf(false) }
@@ -71,9 +76,26 @@ fun SettingsScreen(dao: NerdTubeDao) {
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("PREFERENCES", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 Text("Settings", style = MaterialTheme.typography.headlineMedium)
                 Text("NerdTube keeps your library and catalogue on this device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Appearance", style = MaterialTheme.typography.titleMedium)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text("Show a frame from the video")
+                            Text(
+                                "Use a still from the middle of each video instead of the uploader's thumbnail. Some videos may not have one.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(checked = middleFrameThumbnails, onCheckedChange = onMiddleFrameThumbnailsChange)
+                    }
+                }
             }
         }
         item {

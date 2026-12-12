@@ -73,3 +73,12 @@
 ## Milestone 12 — Play distribution package
 - CI also builds the Android App Bundle (AAB) using bundleRelease and uploads it as a separate unsigned artifact alongside debug and release APKs.
 - The AAB is a packaging validation artifact, not a Play-uploadable signed release. Configure protected signing credentials and verify the signed AAB before any store submission.
+
+## Milestone 13 — reliability and structure
+- The catalogue import now runs in a process-wide runner, so rotating the screen no longer cancels it. Progress and failures are shown in-app (`ImportGate`) with a retry button, instead of being logged and hidden.
+- The splash is held only while the app decides whether an import is needed.
+- Screens no longer contain SQL. `CatalogueRepository` is the read entry point; Home, Browse and Search have ViewModels. Search SQL lives in `SearchSql` and is unit tested. Library, Settings and Detail still read the DAO directly.
+- Browse no longer duplicates Search: Browse is filters and sorting only, Search is text search.
+- Topic chips are the 40 most common topics, not the first 30 alphabetically. Paged queries sort by `vid` last so pages cannot repeat rows.
+- Added a thumbnail style setting (uploader thumbnail or a frame from the middle of the video).
+- Room annotation processing moved from kapt to KSP. The Gradle wrapper JAR is committed and the standard wrapper scripts replace the bootstrap script.

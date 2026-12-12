@@ -40,6 +40,10 @@ Requirements: JDK 17 and Android SDK 36.
 ./gradlew test
 ```
 
+### Running locally
+
+The dataset archive is not stored in the repository. Download the pinned archive (SHA-256 `c61bd220d1f3899152f63e6b159eece612f4da49727cc9e970bebba70279892e`) from the HackerTube data page and save it as `app/src/main/assets/hackertube-data.zip` before building. Without it the app shows a "Catalogue unavailable" screen explaining the problem. The "More like this" section also needs `app/src/main/assets/similar_videos.jsonl`, generated with `python scripts/build_similarity.py app/src/main/assets/hackertube-data.zip app/src/main/assets/similar_videos.jsonl`; without it that section is simply empty. Do not commit either file.
+
 The GitHub Actions workflow downloads the pinned HackerTube archive, verifies its SHA-256 checksum, generates the local nearest-neighbour index and builds debug APK, release APK and AAB artifacts. Release outputs are unsigned unless a signing configuration is added.
 
 ## Attribution and licensing
