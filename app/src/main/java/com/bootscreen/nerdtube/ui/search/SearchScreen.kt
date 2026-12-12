@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.bootscreen.nerdtube.data.NerdTubeDao
 import com.bootscreen.nerdtube.data.SearchQueryBuilder
 import com.bootscreen.nerdtube.data.VideoEntity
+import androidx.sqlite.db.SimpleSQLiteQuery
 import com.bootscreen.nerdtube.ui.components.VideoRow
 import kotlinx.coroutines.delay
 
@@ -31,7 +32,8 @@ fun SearchScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
         if (match.isBlank()) { results = emptyList(); loading = false; searched = false; return@LaunchedEffect }
         delay(220)
         loading = true
-        results = runCatching { dao.searchVideos(match) }.getOrDefault(emptyList())
+        val sql = "SELECT videos.* FROM videos INNER JOIN (SELECT vid, MIN(relevance) AS relevance FROM (SELECT vid, bm25(video_search) AS relevance FROM video_search WHERE video_search MATCH ? UNION ALL SELECT vid, bm25(mention_search) AS relevance FROM mention_search WHERE mention_search MATCH ?) GROUP BY vid) matches ON matches.vid = videos.vid WHERE videos.shelfLife != 'news' ORDER BY matches.relevance ASC, videos.score DESC LIMIT 60"
+        results = runCatching { dao.searchVideos(SimpleSQLiteQuery(sql, arrayOf(match, match))) }.getOrDefault(emptyList())
         loading = false
         searched = true
     }
