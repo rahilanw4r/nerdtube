@@ -97,7 +97,17 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
                 Text("← Back")
             }
         }
-        item { YouTubeEmbed(vid = item.vid) }
+        item {
+            if (item.vid.matches(Regex("^[A-Za-z0-9_-]{11}$"))) {
+                YouTubeEmbed(vid = item.vid)
+            } else {
+                Text(
+                    "Embedded playback is unavailable because this record has an invalid YouTube video ID.",
+                    Modifier.padding(horizontal = 20.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         item {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(item.title, style = MaterialTheme.typography.headlineSmall)
@@ -231,8 +241,10 @@ private fun TextButtonLink(label: String, url: String) {
 
 private fun openExternal(context: android.content.Context, url: String) {
     if (url.isBlank()) return
+    val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+    if (uri.scheme != "https" || uri.host.isNullOrBlank()) return
     runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
     }
 }
 
