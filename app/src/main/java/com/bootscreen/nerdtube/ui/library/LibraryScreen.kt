@@ -20,6 +20,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -33,6 +35,7 @@ fun LibraryScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var videos by remember { mutableStateOf<List<VideoEntity>>(emptyList()) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(selectedTab, refreshKey, dao) {
         videos = when (selectedTab) {
@@ -56,7 +59,7 @@ fun LibraryScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
         if (selectedTab == 2 && videos.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = {
-                    kotlinx.coroutines.MainScope().launch {
+                    scope.launch {
                         dao.clearHistory()
                         refreshKey++
                     }
