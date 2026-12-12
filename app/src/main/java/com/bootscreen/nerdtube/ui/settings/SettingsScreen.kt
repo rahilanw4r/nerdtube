@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.bootscreen.nerdtube.BuildConfig
 import com.bootscreen.nerdtube.data.DatasetStateEntity
 import com.bootscreen.nerdtube.data.NerdTubeDao
 import kotlinx.coroutines.launch
@@ -109,7 +110,7 @@ fun SettingsScreen(dao: NerdTubeDao) {
                 Text("Playback is provided by YouTube's official privacy-enhanced embed. NerdTube does not download or re-host videos.")
             }
         }
-        Text("NerdTube 0.5.0", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("NerdTube ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
