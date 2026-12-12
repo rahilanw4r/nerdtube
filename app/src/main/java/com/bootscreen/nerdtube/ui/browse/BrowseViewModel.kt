@@ -71,10 +71,10 @@ class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel()
         loadingMore = true
         val offset = videos.size
         job = viewModelScope.launch {
-            val page = runCatching { repository.browse(type, topic, sort, PAGE_SIZE, offset) }.getOrDefault(emptyList())
+            val page = runCatching { repository.browse(type, topic, sort, PAGE_SIZE + 1, offset) }.getOrDefault(emptyList())
             ensureActive()
-            videos = (videos + page).distinctBy { it.vid }
-            hasMore = page.size == PAGE_SIZE
+            videos = (videos + page.take(PAGE_SIZE)).distinctBy { it.vid }
+            hasMore = page.size > PAGE_SIZE
             loadingMore = false
         }
     }
@@ -84,10 +84,10 @@ class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel()
         job = viewModelScope.launch {
             loading = true
             loadingMore = false
-            val page = runCatching { repository.browse(type, topic, sort, PAGE_SIZE, 0) }.getOrDefault(emptyList())
+            val page = runCatching { repository.browse(type, topic, sort, PAGE_SIZE + 1, 0) }.getOrDefault(emptyList())
             ensureActive()
-            videos = page
-            hasMore = page.size == PAGE_SIZE
+            videos = page.take(PAGE_SIZE)
+            hasMore = page.size > PAGE_SIZE
             loading = false
         }
     }

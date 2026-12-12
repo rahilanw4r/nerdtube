@@ -7,6 +7,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,9 +18,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -104,7 +109,14 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
             }
         }
         item {
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(26.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+            ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text(item.title, style = MaterialTheme.typography.headlineSmall)
                 if (item.channel.isNotBlank()) Text(item.channel, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val facts = listOfNotNull(
@@ -160,6 +172,7 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
                 }
                 val years = listOfNotNull(item.hnFirstYear?.toString(), item.hnLastYear?.toString()).distinct().joinToString(" – ")
                 if (years.isNotBlank()) Text("Recommended on Hacker News: $years", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             }
         }
         if (similarVideos.isNotEmpty()) {
@@ -237,10 +250,12 @@ private fun TextButtonLink(label: String, url: String) {
 private fun openExternal(context: android.content.Context, url: String) {
     if (url.isBlank()) return
     val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
-    if (uri.scheme != "https" || uri.host.isNullOrBlank()) return
-    runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-    }
+    val allowedHosts = setOf(
+        "youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be",
+        "news.ycombinator.com"
+    )
+    if (uri.scheme != "https" || uri.host?.lowercase() !in allowedHosts) return
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
 }
 
 @Composable
@@ -248,7 +263,9 @@ private fun YouTubeEmbed(vid: String) {
     val context = LocalContext.current
     val webView = remember(vid) {
         WebView(context).apply {
+            setBackgroundColor(android.graphics.Color.BLACK)
             settings.javaScriptEnabled = true
+            settings.safeBrowsingEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = true
             settings.allowFileAccess = false
@@ -279,7 +296,8 @@ private fun YouTubeEmbed(vid: String) {
     }
     AndroidView(
         factory = { webView },
-        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            .aspectRatio(16f / 9f).clip(RoundedCornerShape(24.dp))
     )
     DisposableEffect(webView) {
         onDispose { webView.onPause(); webView.destroy() }
