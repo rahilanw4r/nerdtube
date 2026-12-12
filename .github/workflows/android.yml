@@ -33,6 +33,13 @@ jobs:
             echo "Using the versioned dataset already checked out from the repository."
           fi
           echo "c61bd220d1f3899152f63e6b159eece612f4da49727cc9e970bebba70279892e  app/src/main/assets/hackertube-data.zip" | sha256sum --check -
+          unzip -t app/src/main/assets/hackertube-data.zip
+          for required in videos.jsonl mentions.jsonl related.jsonl taxonomy.json embedding_ids.json embeddings.npy; do
+            unzip -Z1 app/src/main/assets/hackertube-data.zip | grep -Eq "(^|/)$required$" || {
+              echo "::error::Required dataset entry missing: $required"
+              exit 1
+            }
+          done
           size=$(stat -c%s app/src/main/assets/hackertube-data.zip)
           if [ "$size" -gt 95000000 ]; then
             echo "::error::Dataset exceeds GitHub's recommended single-file limit for this repository. Use Git LFS or external versioned storage."
@@ -41,6 +48,8 @@ jobs:
       - name: Commit verified dataset into repository
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
+          git fetch origin main
+          git checkout -B main origin/main
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add app/src/main/assets/hackertube-data.zip
