@@ -146,6 +146,13 @@ Screen sketch:
 
 ---
 
+
+## Dataset and attribution
+
+NerdTube packages the HackerTube export (2026-10-31) for offline browsing. The dataset is published under the Open Data Commons Attribution License (ODC-By) v1.0. Please credit **HackerTube** (https://hackertube.org) and **open-index/hacker-news** (https://huggingface.co/datasets/open-index/hacker-news). Hacker News data is provided by Y Combinator; comments remain the work of their authors. NerdTube is independent and is not affiliated with HackerTube, Hacker News, Y Combinator, YouTube or Google.
+
+The export does not include YouTube descriptions, durations, publication dates, view/like counts or current availability. NerdTube does not fabricate those fields, scrape YouTube, or download/re-host videos. Video playback uses the privacy-enhanced YouTube embed.
+
 ## 8. Definition of done for v1
 
 - Cold start under 2 seconds on a mid-range phone, fully usable offline except for video playback.
