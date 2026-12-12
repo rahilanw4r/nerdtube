@@ -27,6 +27,7 @@ import com.bootscreen.nerdtube.ui.navigation.*
 import com.bootscreen.nerdtube.ui.screens.EmptyDestinationScreen
 import com.bootscreen.nerdtube.ui.detail.DetailScreen
 import com.bootscreen.nerdtube.ui.library.LibraryScreen
+import com.bootscreen.nerdtube.ui.settings.SettingsScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,7 +72,7 @@ fun NerdTubeApp() {
             }
             composable<SearchRoute> { SearchScreen(dao) { navController.navigate(DetailRoute(it)) } }
             composable<LibraryRoute> { LibraryScreen(dao) { navController.navigate(DetailRoute(it)) } }
-            composable<SettingsRoute> { EmptyDestinationScreen("PREFERENCES", "Make it yours.", "Theme, thumbnail preferences and dataset information will be available here.") }
+            composable<SettingsRoute> { SettingsScreen(dao) }
         }
     }
 }
