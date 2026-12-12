@@ -3,6 +3,7 @@ package com.bootscreen.nerdtube
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
@@ -20,6 +21,7 @@ class MainActivity : ComponentActivity() {
         val splashScreen = installSplashScreen()
         splashScreen.setKeepOnScreenCondition { !datasetReady }
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
 
         setContent { NerdTubeTheme { NerdTubeApp() } }
 
