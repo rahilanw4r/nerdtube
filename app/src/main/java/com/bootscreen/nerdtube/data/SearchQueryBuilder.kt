@@ -5,7 +5,7 @@ object SearchQueryBuilder {
     private val ftsOperators = setOf("and", "or", "not", "near")
 
     fun build(input: String): String = tokenPattern.findAll(input)
-        .map { it.value }
+        .map { it.value.lowercase() }
         .filter { it.isNotBlank() && it.lowercase() !in ftsOperators }
         .distinctBy { it.lowercase() }
         .take(12)
