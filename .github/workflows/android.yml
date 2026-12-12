@@ -52,6 +52,10 @@ jobs:
           python scripts/build_similarity.py app/src/main/assets/hackertube-data.zip app/src/main/assets/similar_videos.jsonl
       - name: Build debug APK, minified release APK and release bundle
         run: gradle assembleDebug assembleRelease bundleRelease
+      - name: Verify catalogue assets are packaged in the APK
+        run: |
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -F "assets/hackertube-data.zip"
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -F "assets/similar_videos.jsonl"
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
