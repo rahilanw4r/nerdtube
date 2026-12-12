@@ -11,8 +11,13 @@ import androidx.compose.material3.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
@@ -23,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalContext
+import com.bootscreen.nerdtube.R
 import com.bootscreen.nerdtube.data.AppPreferences
 import com.bootscreen.nerdtube.data.CatalogueRepository
 import com.bootscreen.nerdtube.data.DatabaseProvider
@@ -87,7 +93,19 @@ private fun NerdTubeScaffold() {
                     navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
                     actionIconContentColor = MaterialTheme.colorScheme.onSurface
                 ),
-                title = { Text("NerdTube", style = MaterialTheme.typography.titleLarge) },
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.nerdtube_launcher_foreground),
+                            contentDescription = null,
+                            modifier = Modifier.size(30.dp)
+                        )
+                        Text("NerdTube", style = MaterialTheme.typography.titleLarge)
+                    }
+                },
                 navigationIcon = {
                     if (isDetail) IconButton(onClick = { navController.popBackStack() }) {
                         Icon(Icons.Outlined.ArrowBack, contentDescription = "Back")
