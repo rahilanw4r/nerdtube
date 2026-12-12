@@ -8,3 +8,14 @@
 - Use a restrained evergreen accent over neutral light and dark surfaces. Refine against real content during UI milestones.
 - The Settings affordance is present; its functional screen is deferred to Milestone 7.
 - No dataset models, importer, database or networking code is introduced here. Read the published DATA.md before Milestone 2.
+
+## Milestone 2 — HackerTube dataset and local persistence
+
+- Schema source: the supplied official `DATA.md` inside the export dated 2026-10-31. No schema was inferred from third-party summaries.
+- Room stores the documented video fields, per-comment mention fields (including all five stance values), co-recommendation edges, taxonomy areas/categories, and import metadata.
+- The importer reads the ZIP directly from app assets and writes all records in one Room transaction. Mentions and related edges are inserted in batches of 500; the import state is written only after every required dataset file has been parsed.
+- The app checks the dataset export date before importing, so a completed import is not repeated on each launch.
+- CI downloads the exact supplied archive from the official export URL and verifies its SHA-256 before building. The binary archive is not committed as a Git blob; it is inserted into the APK as an asset during CI. If the upstream download changes, the checksum deliberately fails instead of silently packaging a different dataset.
+- The embeddings matrix is not imported into Room in this milestone. It is retained for a future semantic-search decision; v1 search remains planned as SQLite FTS.
+- YouTube descriptions, duration, publication date, view/like counts and availability are not present in this export and must not be fabricated. Playback and thumbnails use the documented YouTube embed and image URLs.
+- Dataset attribution: HackerTube and open-index/hacker-news; ODC-By 1.0. HN comment authors retain authorship of their comments.
