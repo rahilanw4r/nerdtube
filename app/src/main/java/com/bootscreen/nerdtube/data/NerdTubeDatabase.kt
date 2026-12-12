@@ -21,7 +21,7 @@ interface NerdTubeDao {
     @Query("SELECT COUNT(*) FROM videos") suspend fun videoCount(): Int
     @Query("SELECT COUNT(*) FROM mentions") suspend fun mentionCount(): Int
     @Query("SELECT * FROM videos WHERE shelfLife != 'news' AND hnRecommenders > 0 ORDER BY score DESC LIMIT :limit") suspend fun recommendedVideos(limit: Int): List<VideoEntity>
-    @Query("SELECT * FROM videos WHERE vid = :vid LIMIT 1") suspend fun video(vid: String): VideoEntity?
+    @Query("SELECT * FROM videos WHERE vid = :vid LIMIT 1") suspend fun video(vid: String): VideoEntity?\n    @Query("SELECT * FROM videos WHERE vid IN (:ids)") suspend fun videosByIds(ids: List<String>): List<VideoEntity>
     @Query("SELECT DISTINCT contentType FROM videos WHERE contentType != '' ORDER BY contentType") suspend fun contentTypes(): List<String>
     @Query("SELECT DISTINCT primaryTopic FROM videos WHERE primaryTopic != '' ORDER BY primaryTopic") suspend fun topics(): List<String>
     @Query("SELECT * FROM videos WHERE shelfLife != 'news' AND hnRecommenders > 0 ORDER BY score DESC LIMIT :limit") suspend fun homePicks(limit: Int): List<VideoEntity>
