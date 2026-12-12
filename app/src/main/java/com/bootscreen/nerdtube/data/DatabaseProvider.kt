@@ -12,7 +12,7 @@ object DatabaseProvider {
         instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, NerdTubeDatabase::class.java, "nerdtube.db")
                 .setDriver(BundledSQLiteDriver())
-                .addMigrations(NerdTubeDatabase.MIGRATION_1_2)
+                .addMigrations(NerdTubeDatabase.MIGRATION_1_2, NerdTubeDatabase.MIGRATION_2_3)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) { FtsSchema.install(db) }
                 })
