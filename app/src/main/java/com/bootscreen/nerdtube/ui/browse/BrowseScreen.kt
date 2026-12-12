@@ -1,4 +1,5 @@
 package com.bootscreen.nerdtube.ui.browse
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,7 +14,7 @@ import com.bootscreen.nerdtube.data.VideoEntity
 import com.bootscreen.nerdtube.ui.components.VideoRow
 
 @Composable
-fun BrowseScreen(dao: NerdTubeDao) {
+fun BrowseScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
     var types by remember { mutableStateOf(emptyList<String>()) }
     var topics by remember { mutableStateOf(emptyList<String>()) }
     var type by remember { mutableStateOf("") }
@@ -68,7 +69,7 @@ fun BrowseScreen(dao: NerdTubeDao) {
         item { Text(videos.size.toString() + " videos", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         if (!loading && videos.isEmpty()) item { Text("No matches. Try a broader search or clear a filter.") }
-        items(videos, key = { it.vid }) { VideoRow(it) }
+        items(videos, key = { it.vid }) { VideoRow(it) { onVideoClick(it.vid) } }
         if (videos.size >= limit) item { OutlinedButton(onClick = { limit += 30 }, Modifier.fillMaxWidth()) { Text("Load more") } }
     }
 }
