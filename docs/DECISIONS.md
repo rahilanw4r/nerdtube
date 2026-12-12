@@ -57,3 +57,9 @@
 - Liked videos, Watch later and watch history are stored in a local Room table keyed by video ID. No account, server, telemetry or cloud sync is introduced.
 - Opening a video updates its last-watched timestamp. Like and Watch later actions are available on the detail screen; the Library screen exposes three lists with per-item removal and history clearing.
 - Clearing history only nulls viewing timestamps and preserves likes and Watch later entries. Database version 3 adds the library table through a 2-to-3 migration; the existing 1-to-2 FTS migration remains intact.
+
+## Milestone 7 — settings and catalogue transparency
+- Settings exposes the installed dataset export date and the exact imported video, mention and related-link counts from Room metadata.
+- Settings provides an explicit, confirmed watch-history clear action. It clears only viewing timestamps; likes and Watch later entries remain intact.
+- The screen explains local-only library storage, dataset attribution, YouTube embed playback and NerdTube's non-affiliation. No account, analytics, cloud sync or media downloading is introduced.
+- App version 0.5.0 corresponds to this milestone.
