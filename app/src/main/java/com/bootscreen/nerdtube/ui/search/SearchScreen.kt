@@ -30,8 +30,8 @@ fun SearchScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
     LaunchedEffect(query, dao) {
         val match = SearchQueryBuilder.build(query)
         if (match.isBlank()) { results = emptyList(); loading = false; searched = false; return@LaunchedEffect }
-        delay(220)
         loading = true
+        delay(220)
         val sql = "SELECT videos.* FROM videos INNER JOIN (SELECT vid, MIN(relevance) AS relevance FROM (SELECT vid, bm25(video_search) AS relevance FROM video_search WHERE video_search MATCH ? UNION ALL SELECT vid, bm25(mention_search) AS relevance FROM mention_search WHERE mention_search MATCH ?) GROUP BY vid) matches ON matches.vid = videos.vid WHERE videos.shelfLife != 'news' ORDER BY matches.relevance ASC, videos.score DESC LIMIT 60"
         results = runCatching { dao.searchVideos(SimpleSQLiteQuery(sql, arrayOf(match, match))) }.getOrDefault(emptyList())
         loading = false
