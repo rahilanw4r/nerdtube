@@ -10,12 +10,13 @@ import java.util.zip.ZipInputStream
 class DatasetImporter(private val context: Context, private val database: NerdTubeDatabase) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = false }
 
-    suspend fun importIfNeeded(): ImportResult = withContext(Dispatchers.IO) {
+    suspend fun importIfNeeded(onStep: (String) -> Unit = {}): ImportResult = withContext(Dispatchers.IO) {
         val existing = database.dao().datasetState()
         if (existing != null && existing.exportDate == EXPORT_DATE) {
             return@withContext ImportResult.AlreadyImported(existing.videoCount, existing.mentionCount)
         }
         val dao = database.dao()
+        onStep("Opening the catalogue archive")
         var videoCount = 0
         var mentionCount = 0
         var relatedCount = 0
@@ -28,8 +29,12 @@ class DatasetImporter(private val context: Context, private val database: NerdTu
                     var entry = zip.nextEntry
                     while (entry != null) {
                         when (entry.name.substringAfterLast('/')) {
-                            "videos.jsonl" -> videoCount = readJsonLines(zip) { DatasetRecordParser.video(it) }.also { dao.insertVideos(it) }.size
+                            "videos.jsonl" -> {
+                                onStep("Reading videos")
+                                videoCount = readJsonLines(zip) { DatasetRecordParser.video(it) }.also { dao.insertVideos(it) }.size
+                            }
                             "mentions.jsonl" -> {
+                                onStep("Reading Hacker News comments (the longest step)")
                                 var batch = ArrayList<MentionEntity>(BATCH_SIZE)
                                 readEachLine(zip) { line ->
                                     batch += DatasetRecordParser.mention(json.parseToJsonElement(line).jsonObject)
@@ -45,6 +50,7 @@ class DatasetImporter(private val context: Context, private val database: NerdTu
                                 }
                             }
                             "related.jsonl" -> {
+                                onStep("Linking related videos")
                                 var batch = ArrayList<RelatedVideoEntity>(BATCH_SIZE)
                                 readEachLine(zip) { line ->
                                     batch += DatasetRecordParser.related(json.parseToJsonElement(line).jsonObject)
@@ -60,6 +66,7 @@ class DatasetImporter(private val context: Context, private val database: NerdTu
                                 }
                             }
                             "taxonomy.json" -> {
+                                onStep("Reading topics")
                                 val root = zip.reader(Charsets.UTF_8).readText().let(json::parseToJsonElement).jsonObject
                                 val areaList = root["areas"]?.jsonArray.orEmpty()
                                 areas = areaList.map { area ->
@@ -90,6 +97,7 @@ class DatasetImporter(private val context: Context, private val database: NerdTu
             }
             check(videoCount > 0) { "Dataset archive did not contain videos.jsonl" }
             check(areas.isNotEmpty() && categories.isNotEmpty()) { "Dataset archive did not contain a valid taxonomy.json" }
+            onStep("Finishing up")
             dao.insertAreas(areas)
             dao.insertCategories(categories)
             dao.setDatasetState(
