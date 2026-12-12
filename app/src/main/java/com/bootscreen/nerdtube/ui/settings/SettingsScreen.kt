@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -40,7 +41,7 @@ fun SettingsScreen(dao: NerdTubeDao) {
 
     LaunchedEffect(dao) {
         dataset = runCatching { dao.datasetState() }.getOrNull()
-        historyCount = runCatching { dao.watchHistory(10000).size }.getOrDefault(0)
+        historyCount = runCatching { dao.historyCount() }.getOrDefault(0)
     }
 
     if (showClearDialog) {
@@ -51,10 +52,11 @@ fun SettingsScreen(dao: NerdTubeDao) {
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
-                        dao.clearHistory()
-                        historyCount = 0
-                        cleared = true
-                        showClearDialog = false
+                        runCatching { dao.clearHistory() }.onSuccess {
+                            historyCount = 0
+                            cleared = true
+                            showClearDialog = false
+                        }
                     }
                 }) { Text("Clear history") }
             },
@@ -62,55 +64,66 @@ fun SettingsScreen(dao: NerdTubeDao) {
         )
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(20.dp),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("PREFERENCES", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-        Text("Settings", style = MaterialTheme.typography.headlineMedium)
-        Text("NerdTube keeps your library and catalogue on this device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Your data", style = MaterialTheme.typography.titleMedium)
-                Text("Likes, Watch later and watch history are stored locally. No account or cloud sync is used.")
-                HorizontalDivider()
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Watch history")
-                    Text(historyCount.toString(), style = MaterialTheme.typography.titleSmall)
-                }
-                OutlinedButton(onClick = { showClearDialog = true }, enabled = historyCount > 0) {
-                    Text("Clear watch history")
-                }
-                if (cleared) Text("Watch history cleared.", color = MaterialTheme.colorScheme.primary)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("PREFERENCES", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text("Settings", style = MaterialTheme.typography.headlineMedium)
+                Text("NerdTube keeps your library and catalogue on this device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Catalogue", style = MaterialTheme.typography.titleMedium)
-                if (dataset == null) {
-                    Text("Dataset is not imported yet. Keep the app open while the local catalogue initializes.")
-                } else {
-                    StatLine("Videos", dataset!!.videoCount.toString())
-                    StatLine("Hacker News mentions", dataset!!.mentionCount.toString())
-                    StatLine("Related-video links", dataset!!.relatedCount.toString())
-                    StatLine("Export date", dataset!!.exportDate)
-                    StatLine("Imported", DateFormat.getDateTimeInstance().format(Date(dataset!!.importedAtEpochMillis)))
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Your data", style = MaterialTheme.typography.titleMedium)
+                    Text("Likes, Watch later and watch history are stored locally. No account or cloud sync is used.")
+                    HorizontalDivider()
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Watch history")
+                        Text(historyCount.toString(), style = MaterialTheme.typography.titleSmall)
+                    }
+                    OutlinedButton(onClick = { showClearDialog = true }, enabled = historyCount > 0) {
+                        Text("Clear watch history")
+                    }
+                    if (cleared) Text("Watch history cleared.", color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
-
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("About NerdTube", style = MaterialTheme.typography.titleMedium)
-                Text("A video discovery app for curious minds. Video recommendations are derived from the HackerTube dataset and Hacker News discussions.")
-                Text("Dataset: HackerTube and open-index/hacker-news. Licensed under ODC-By 1.0. Hacker News comments remain the work of their authors.")
-                Text("NerdTube is independent and is not affiliated with HackerTube, Hacker News, Y Combinator, YouTube or Google.")
-                Text("Playback is provided by YouTube's official privacy-enhanced embed. NerdTube does not download or re-host videos.")
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Catalogue", style = MaterialTheme.typography.titleMedium)
+                    val current = dataset
+                    if (current == null) {
+                        Text("Dataset information is not available yet.")
+                    } else {
+                        StatLine("Videos", current.videoCount.toString())
+                        StatLine("Hacker News mentions", current.mentionCount.toString())
+                        StatLine("Related-video links", current.relatedCount.toString())
+                        StatLine("Export date", current.exportDate)
+                        StatLine("Imported", DateFormat.getDateTimeInstance().format(Date(current.importedAtEpochMillis)))
+                    }
+                }
             }
         }
-        Text("NerdTube ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("About NerdTube", style = MaterialTheme.typography.titleMedium)
+                    Text("A video discovery app for curious minds. Video recommendations are derived from the HackerTube dataset and Hacker News discussions.")
+                    Text("Dataset: HackerTube and open-index/hacker-news. Licensed under ODC-By 1.0. Hacker News comments remain the work of their authors.")
+                    Text("NerdTube is independent and is not affiliated with HackerTube, Hacker News, Y Combinator, YouTube or Google.")
+                    Text("Playback is provided by YouTube's official privacy-enhanced embed. NerdTube does not download or re-host videos.")
+                }
+            }
+        }
+        item {
+            Text("NerdTube ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
