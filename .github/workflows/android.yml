@@ -1,4 +1,9 @@
 name: Android CI
+
+concurrency:
+  group: nerdtube-android-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
