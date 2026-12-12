@@ -20,8 +20,8 @@ fun HomeScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
     LaunchedEffect(dao) {
         loading = true
         picks = runCatching { dao.homePicks(12) }.getOrDefault(emptyList())
-        hidden = runCatching { dao.browseVideos("", "", "", "score", 50, 0).filter { it.hnRecommenders in 1..5 }.take(6) }.getOrDefault(emptyList())
-        discussed = runCatching { dao.browseVideos("", "", "", "discussed", 6, 0) }.getOrDefault(emptyList())
+        hidden = runCatching { dao.browseVideos("", "", "score", 50, 0).filter { it.hnRecommenders in 1..5 }.take(6) }.getOrDefault(emptyList())
+        discussed = runCatching { dao.browseVideos("", "", "discussed", 6, 0) }.getOrDefault(emptyList())
         loading = false
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
