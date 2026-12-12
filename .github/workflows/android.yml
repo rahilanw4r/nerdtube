@@ -9,6 +9,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,6 +29,23 @@ jobs:
           mkdir -p app/src/main/assets
           curl --fail --location --retry 3 --output app/src/main/assets/hackertube-data.zip https://hackertube.org/download/hackertube-data.zip
           echo "c61bd220d1f3899152f63e6b159eece612f4da49727cc9e970bebba70279892e  app/src/main/assets/hackertube-data.zip" | sha256sum --check -
+          size=$(stat -c%s app/src/main/assets/hackertube-data.zip)
+          if [ "$size" -gt 95000000 ]; then
+            echo "::error::Dataset exceeds GitHub's recommended single-file limit for this repository. Use Git LFS or external versioned storage."
+            exit 1
+          fi
+      - name: Commit verified dataset into repository
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/hackertube-data.zip
+          if ! git diff --cached --quiet; then
+            git commit -m "Add verified HackerTube dataset asset"
+            git push origin HEAD:main
+          else
+            echo "The verified dataset is already tracked and unchanged."
+          fi
       - name: Generate on-device video similarity index
         run: |
           python -m pip install --quiet numpy==2.2.6
