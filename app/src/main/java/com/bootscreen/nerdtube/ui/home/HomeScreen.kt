@@ -12,6 +12,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -23,6 +24,7 @@ import com.bootscreen.nerdtube.ui.components.VideoRow
 @Composable
 fun HomeScreen(repository: CatalogueRepository, onVideoClick: (String) -> Unit) {
     val vm: HomeViewModel = viewModel(factory = HomeViewModel.factory(repository))
+    LaunchedEffect(vm) { vm.refresh() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh() }
     val shelves = vm.shelves
 
