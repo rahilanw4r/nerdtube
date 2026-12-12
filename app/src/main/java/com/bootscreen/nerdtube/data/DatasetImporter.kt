@@ -10,10 +10,10 @@ import java.util.zip.ZipInputStream
 class DatasetImporter(private val context: Context, private val database: NerdTubeDatabase) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = false }
 
-    suspend fun importIfNeeded(onStep: (String) -> Unit = {}): ImportResult = withContext(Dispatchers.IO) {
+    suspend fun importIfNeeded(onStep: (String) -> Unit = {}): Unit = withContext(Dispatchers.IO) {
         val existing = database.dao().datasetState()
         if (existing != null && existing.exportDate == EXPORT_DATE) {
-            return@withContext ImportResult.AlreadyImported(existing.videoCount, existing.mentionCount)
+            return@withContext
         }
         val dao = database.dao()
         onStep("Opening the catalogue archive")
@@ -110,7 +110,6 @@ class DatasetImporter(private val context: Context, private val database: NerdTu
                 )
             )
         }
-        ImportResult.Imported(videoCount, mentionCount, relatedCount, categories.size)
     }
 
     private suspend fun <T> readJsonLines(input: java.io.InputStream, parser: (JsonObject) -> T): List<T> {
@@ -134,7 +133,3 @@ class DatasetImporter(private val context: Context, private val database: NerdTu
     }
 }
 
-sealed interface ImportResult {
-    data class Imported(val videos: Int, val mentions: Int, val related: Int, val categories: Int) : ImportResult
-    data class AlreadyImported(val videos: Int, val mentions: Int) : ImportResult
-}
