@@ -196,8 +196,9 @@ private fun openExternal(context: android.content.Context, url: String) {
 
 @Composable
 private fun YouTubeEmbed(vid: String) {
+    val context = LocalContext.current
     val webView = remember(vid) {
-        WebView(androidx.compose.ui.platform.LocalContext.current).apply {
+        WebView(context).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = false
             settings.mediaPlaybackRequiresUserGesture = true
