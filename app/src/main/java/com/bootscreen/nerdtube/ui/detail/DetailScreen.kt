@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +40,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.bootscreen.nerdtube.data.MentionEntity
 import com.bootscreen.nerdtube.data.NerdTubeDao
 import com.bootscreen.nerdtube.data.VideoEntity
+import kotlinx.coroutines.launch
 
 @Composable
 fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit) {
@@ -46,11 +48,18 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit) {
     var video by remember(vid) { mutableStateOf<VideoEntity?>(null) }
     var comments by remember(vid) { mutableStateOf<List<MentionEntity>>(emptyList()) }
     var loading by remember(vid) { mutableStateOf(true) }
+    var isLiked by remember(vid) { mutableStateOf(false) }
+    var isWatchLater by remember(vid) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(dao, vid) {
         loading = true
         video = dao.video(vid)
         comments = dao.recommendationsFor(vid)
+        dao.recordWatch(vid, System.currentTimeMillis())
+        val saved = dao.libraryEntry(vid)
+        isLiked = saved?.likedAt != null
+        isWatchLater = saved?.watchLaterAt != null
         loading = false
     }
 
@@ -98,6 +107,20 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit) {
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            if (isLiked) dao.removeLike(item.vid) else dao.addLike(item.vid, System.currentTimeMillis())
+                            isLiked = !isLiked
+                        }
+                    }) { Text(if (isLiked) "Liked" else "Like") }
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            if (isWatchLater) dao.removeWatchLater(item.vid) else dao.addWatchLater(item.vid, System.currentTimeMillis())
+                            isWatchLater = !isWatchLater
+                        }
+                    }) { Text(if (isWatchLater) "Saved for later" else "Watch later") }
+                }
                 if (item.summary.isNotBlank()) {
                     Spacer(Modifier.height(8.dp))
                     Text("ABOUT THIS VIDEO", style = MaterialTheme.typography.labelMedium)
