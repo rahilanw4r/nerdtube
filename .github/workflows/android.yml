@@ -84,5 +84,13 @@ jobs:
           path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
           retention-days: 14
-      - name: Run unit tests
-        run: gradle test
+      - name: Run unit tests and Android lint
+        run: gradle test lintRelease
+      - name: Upload Android lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nerdtube-android-lint-report
+          path: app/build/reports/lint-results-release.html
+          if-no-files-found: ignore
+          retention-days: 14
