@@ -1,4 +1,6 @@
 package com.bootscreen.nerdtube.ui.components
+
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -12,8 +14,8 @@ import coil.compose.AsyncImage
 import com.bootscreen.nerdtube.data.VideoEntity
 
 @Composable
-fun VideoRow(video: VideoEntity) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+fun VideoRow(video: VideoEntity, onClick: () -> Unit = {}) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp)) {
         AsyncImage(
             model = "https://i.ytimg.com/vi/" + video.vid + "/hqdefault.jpg",
             contentDescription = "Thumbnail for " + video.title,
