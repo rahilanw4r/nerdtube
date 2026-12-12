@@ -1,7 +1,7 @@
 name: Android CI
 
 concurrency:
-  group: nerdtube-android-${{ github.ref }}
+  group: nerdtube-final-${{ github.ref }}
   cancel-in-progress: true
 
 on:
