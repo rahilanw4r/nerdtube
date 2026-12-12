@@ -1,6 +1,7 @@
 package com.bootscreen.nerdtube.data
 
 import androidx.sqlite.db.SimpleSQLiteQuery
+import kotlinx.coroutines.CancellationException
 
 data class HomeShelves(
     val personal: List<VideoEntity> = emptyList(),
@@ -13,18 +14,19 @@ data class HomeShelves(
 class CatalogueRepository(private val dao: NerdTubeDao) {
 
     suspend fun homeShelves(): HomeShelves = HomeShelves(
-        personal = runCatching { dao.personalizedVideos(8) }.getOrDefault(emptyList()),
-        picks = runCatching { dao.homePicks(12) }.getOrDefault(emptyList()),
-        hidden = runCatching {
+        personal = queryOrDefault(emptyList()) { dao.personalizedVideos(8) },
+        picks = queryOrDefault(emptyList()) { dao.homePicks(12) },
+        hidden = queryOrDefault(emptyList()) {
             dao.browseVideos("", "", "score", 50, 0).filter { it.hnRecommenders in 1..5 }.take(6)
-        }.getOrDefault(emptyList()),
-        discussed = runCatching { dao.browseVideos("", "", "discussed", 6, 0) }.getOrDefault(emptyList())
+        },
+        discussed = queryOrDefault(emptyList()) { dao.browseVideos("", "", "discussed", 6, 0) }
     )
 
-    suspend fun contentTypes(): List<String> = runCatching { dao.contentTypes() }.getOrDefault(emptyList())
+    suspend fun contentTypes(): List<String> =
+        queryOrDefault(emptyList()) { dao.contentTypes() }
 
     suspend fun popularTopics(limit: Int = 40): List<String> =
-        runCatching { dao.popularTopics(limit) }.getOrDefault(emptyList())
+        queryOrDefault(emptyList()) { dao.popularTopics(limit) }
 
     suspend fun browse(type: String, topic: String, sort: String, limit: Int, offset: Int): List<VideoEntity> =
         dao.browseVideos(type, topic, sort, limit, offset)
@@ -36,4 +38,13 @@ class CatalogueRepository(private val dao: NerdTubeDao) {
         val statement = SearchSql.build(match, limit, offset)
         return dao.searchVideos(SimpleSQLiteQuery(statement.sql, statement.args))
     }
+
+    private suspend fun <T> queryOrDefault(default: T, query: suspend () -> T): T =
+        try {
+            query()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            default
+        }
 }
