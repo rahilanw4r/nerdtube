@@ -63,3 +63,11 @@
 - Settings provides an explicit, confirmed watch-history clear action. It clears only viewing timestamps; likes and Watch later entries remain intact.
 - The screen explains local-only library storage, dataset attribution, YouTube embed playback and NerdTube's non-affiliation. No account, analytics, cloud sync or media downloading is introduced.
 - App version 0.5.0 corresponds to this milestone.
+
+## Milestone 8 — on-device personalised discovery
+- Home adds a "Picked for you" shelf using the local related-video graph from the HackerTube export and the user's local library signals.
+- Liked videos receive a 3x affinity weight, Watch later items 2x, and watch-history entries 1x. Shared-recommender counts weight each related edge; contributions from multiple seed videos are summed.
+- Related-video edges are considered in both directions so a one-way stored edge can still inform discovery.
+- Videos already liked, saved for later or watched are excluded from the personalised shelf. News items are excluded, consistent with the long-form discovery focus.
+- Recommendations are deterministic, transparent dataset-based ranking—not an AI model or a claim about user interests beyond the stored signals. No data leaves the device.
+- Home refreshes on resume so returning from a video detail reflects the latest library state. No schema migration is needed; app version 0.6.0.
