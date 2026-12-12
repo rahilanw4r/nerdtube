@@ -60,7 +60,7 @@ class DatasetImporter(private val context: Context, private val database: NerdTu
                                 }
                             }
                             "taxonomy.json" -> {
-                                val root = zip.bufferedReader(Charsets.UTF_8).readText().let(json::parseToJsonElement).jsonObject
+                                val root = zip.reader(Charsets.UTF_8).readText().let(json::parseToJsonElement).jsonObject
                                 val areaList = root["areas"]?.jsonArray.orEmpty()
                                 areas = areaList.map { area ->
                                     val obj = area.jsonObject
@@ -112,9 +112,10 @@ class DatasetImporter(private val context: Context, private val database: NerdTu
     }
 
     private suspend fun readEachLine(input: java.io.InputStream, consume: suspend (String) -> Unit) {
-        input.bufferedReader(Charsets.UTF_8).useLines { lines ->
-            // JSONL records are independent; blank lines are ignored.
-            lines.forEach { line -> if (line.isNotBlank()) kotlinx.coroutines.runBlocking { consume(line) } }
+        val reader = input.bufferedReader(Charsets.UTF_8)
+        while (true) {
+            val line = reader.readLine() ?: break
+            if (line.isNotBlank()) consume(line)
         }
     }
 
