@@ -30,6 +30,7 @@ fun BrowseScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
     var videos by remember { mutableStateOf<List<VideoEntity>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
+    var hasMore by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -69,6 +70,7 @@ fun BrowseScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
         loadingMore = false
         delay(120)
         videos = runCatching { fetchPage(0) }.getOrDefault(emptyList())
+        hasMore = videos.size == PAGE_SIZE
         loading = false
     }
 
@@ -78,6 +80,7 @@ fun BrowseScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
         scope.launch {
             val nextPage = runCatching { fetchPage(videos.size) }.getOrDefault(emptyList())
             videos = videos + nextPage
+            hasMore = nextPage.size == PAGE_SIZE
             loadingMore = false
         }
     }
@@ -122,9 +125,9 @@ fun BrowseScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
         if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         if (!loading && videos.isEmpty()) item { Text("No matches. Try a broader search or clear a filter.") }
         items(videos, key = { it.vid }) { VideoRow(it) { onVideoClick(it.vid) } }
-        if (!loading && videos.size >= PAGE_SIZE) {
+        if (!loading && hasMore) {
             item {
-                OutlinedButton(onClick = ::loadMore, Modifier.fillMaxWidth(), enabled = !loadingMore) {
+                OutlinedButton(onClick = ::loadMore, modifier = Modifier.fillMaxWidth(), enabled = !loadingMore) {
                     if (loadingMore) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     else Text("Load more")
                 }
