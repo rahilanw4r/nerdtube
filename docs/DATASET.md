@@ -8,7 +8,7 @@
 - SHA-256: `c61bd220d1f3899152f63e6b159eece612f4da49727cc9e970bebba70279892e`
 - Licence: Open Data Commons Attribution License (ODC-By) v1.0
 
-The Android CI workflow verifies this checksum before every build. On the initial build, if the archive is absent, CI downloads the pinned export, verifies it, and commits the verified binary to the default branch. Subsequent builds use the repository copy and do not depend on the download endpoint remaining available.
+The archive is committed to Git as the canonical source asset. The Android CI workflow fails immediately if it is missing, verifies this checksum, validates the ZIP structure and required entries, and does not download or mutate the repository during a build. This makes builds reproducible and independent of the public download endpoint.
 
 ## App packaging and import
 
