@@ -42,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.bootscreen.nerdtube.data.MentionEntity
 import com.bootscreen.nerdtube.data.NerdTubeDao
 import com.bootscreen.nerdtube.data.VideoEntity
@@ -225,19 +227,26 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
 
 @Composable
 private fun RecommendationComment(comment: MentionEntity, onOpen: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(comment.author.ifBlank { "Hacker News user" }, style = MaterialTheme.typography.titleSmall)
-            Text(comment.month, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.84f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(comment.author.ifBlank { "Hacker News user" }, style = MaterialTheme.typography.titleSmall)
+                Text(comment.month, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (comment.storyTitle.isNotBlank()) Text(comment.storyTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            val body = comment.text.ifBlank { comment.quote.ifBlank { comment.why } }
+            if (body.isNotBlank()) Text(body, style = MaterialTheme.typography.bodyMedium)
+            if (comment.why.isNotBlank() && comment.why != body) {
+                Text("Context: ${comment.why}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            OutlinedButton(onClick = onOpen) { Text("Open Hacker News thread") }
         }
-        if (comment.storyTitle.isNotBlank()) Text(comment.storyTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-        val body = comment.text.ifBlank { comment.quote.ifBlank { comment.why } }
-        if (body.isNotBlank()) Text(body, style = MaterialTheme.typography.bodyMedium)
-        if (comment.why.isNotBlank() && comment.why != body) {
-            Text("Context: ${comment.why}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        OutlinedButton(onClick = onOpen) { Text("Open Hacker News thread") }
-        HorizontalDivider()
     }
 }
 
@@ -254,7 +263,8 @@ private fun openExternal(context: android.content.Context, url: String) {
         "youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be",
         "news.ycombinator.com"
     )
-    if (uri.scheme != "https" || uri.host?.lowercase() !in allowedHosts) return
+    val host = uri.host?.lowercase() ?: return
+    if (uri.scheme != "https" || host !in allowedHosts) return
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
 }
 
@@ -294,6 +304,8 @@ private fun YouTubeEmbed(vid: String) {
             loadDataWithBaseURL("https://com.bootscreen.nerdtube/", html, "text/html", "UTF-8", null)
         }
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { webView.onPause() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { webView.onResume() }
     AndroidView(
         factory = { webView },
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)

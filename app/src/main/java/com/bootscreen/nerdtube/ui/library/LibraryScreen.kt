@@ -62,7 +62,11 @@ fun LibraryScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
             Text("Keep what matters.", style = MaterialTheme.typography.headlineMedium)
             Text("Saved videos and your viewing history stay on this device.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        TabRow(selectedTabIndex = selectedTab) {
+        TabRow(
+            selectedTabIndex = selectedTab,
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+            contentColor = MaterialTheme.colorScheme.primary
+        ) {
             tabs.forEachIndexed { index, label ->
                 Tab(selected = selectedTab == index, onClick = { selectedTab = index }, text = { Text(label) })
             }

@@ -45,7 +45,16 @@ fun BrowseScreen(repository: CatalogueRepository, onVideoClick: (String) -> Unit
     val sortLabel = SORT_OPTIONS.firstOrNull { it.first == vm.sort }?.second ?: "Recommended"
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text("Browse", style = MaterialTheme.typography.headlineMedium) }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Explore the catalogue", style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    "Find talks, tutorials and ideas by topic or recommendation signal.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         item {
             Text("TYPE", style = MaterialTheme.typography.labelMedium)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
