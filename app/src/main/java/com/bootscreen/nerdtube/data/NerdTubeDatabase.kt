@@ -54,7 +54,7 @@ interface NerdTubeDao {
         ON CONFLICT(vid) DO UPDATE SET lastWatchedAt = :timestamp""")
     suspend fun recordWatch(vid: String, timestamp: Long)
 
-    @Query("DELETE FROM library_entries WHERE lastWatchedAt IS NOT NULL")
+    @Query("UPDATE library_entries SET lastWatchedAt = NULL WHERE lastWatchedAt IS NOT NULL")
     suspend fun clearHistory()
 
     @Query("UPDATE library_entries SET lastWatchedAt = NULL WHERE vid = :vid")
