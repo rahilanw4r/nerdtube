@@ -1,7 +1,9 @@
 package com.bootscreen.nerdtube.ui.detail
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -258,7 +260,7 @@ private fun TextButtonLink(label: String, url: String) {
 
 private fun openExternal(context: android.content.Context, url: String) {
     if (url.isBlank()) return
-    val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return
+    val uri = runCatching { url.toUri() }.getOrNull() ?: return
     val allowedHosts = setOf(
         "youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be",
         "news.ycombinator.com"
@@ -268,6 +270,7 @@ private fun openExternal(context: android.content.Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
 }
 
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun YouTubeEmbed(vid: String) {
     val context = LocalContext.current
