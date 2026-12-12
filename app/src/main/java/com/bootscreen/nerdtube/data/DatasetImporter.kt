@@ -28,11 +28,11 @@ class DatasetImporter(private val context: Context, private val database: NerdTu
                     var entry = zip.nextEntry
                     while (entry != null) {
                         when (entry.name.substringAfterLast('/')) {
-                            "videos.jsonl" -> videoCount = readJsonLines(zip) { parseVideo(it) }.also { dao.insertVideos(it) }.size
+                            "videos.jsonl" -> videoCount = readJsonLines(zip) { DatasetRecordParser.video(it) }.also { dao.insertVideos(it) }.size
                             "mentions.jsonl" -> {
                                 var batch = ArrayList<MentionEntity>(BATCH_SIZE)
                                 readEachLine(zip) { line ->
-                                    batch += parseMention(line)
+                                    batch += DatasetRecordParser.mention(json.parseToJsonElement(line).jsonObject)
                                     if (batch.size >= BATCH_SIZE) {
                                         mentionCount += batch.size
                                         dao.insertMentions(batch)
@@ -47,7 +47,7 @@ class DatasetImporter(private val context: Context, private val database: NerdTu
                             "related.jsonl" -> {
                                 var batch = ArrayList<RelatedVideoEntity>(BATCH_SIZE)
                                 readEachLine(zip) { line ->
-                                    batch += parseRelated(line)
+                                    batch += DatasetRecordParser.related(json.parseToJsonElement(line).jsonObject)
                                     if (batch.size >= BATCH_SIZE) {
                                         relatedCount += batch.size
                                         dao.insertRelated(batch)
@@ -118,57 +118,6 @@ class DatasetImporter(private val context: Context, private val database: NerdTu
             if (line.isNotBlank()) consume(line)
         }
     }
-
-    private fun parseVideo(o: JsonObject) = VideoEntity(
-        vid = o.requiredString("vid"),
-        url = o.requiredString("url"),
-        title = o.requiredString("title"),
-        channel = o.string("channel"),
-        summary = o.string("summary"),
-        whyHn = o.string("why_hn"),
-        contentType = o.string("content_type"),
-        level = o.string("level"),
-        shelfLife = o.string("shelf_life"),
-        primaryTopic = o.string("primary_topic"),
-        tagsJson = o["tags"]?.toString() ?: "[]",
-        categoriesJson = o["categories"]?.toString() ?: "[]",
-        quoteText = o["quote"]?.takeUnless { it is JsonNull }?.jsonObject?.get("text")?.jsonPrimitive?.contentOrNull,
-        quoteHnCommentId = o["quote"]?.takeUnless { it is JsonNull }?.jsonObject?.get("hn_comment_id")?.longOrNull,
-        quoteYear = o["quote"]?.takeUnless { it is JsonNull }?.jsonObject?.get("year")?.jsonPrimitive?.contentOrNull,
-        hnMentions = o["hn"].objInt("mentions"),
-        hnRecommenders = o["hn"].objInt("recommenders"),
-        hnRecMonths = o["hn"].objInt("rec_months"),
-        hnStrongRecs = o["hn"].objInt("strong_recs"),
-        hnStancesJson = o["hn"]?.jsonObject?.get("stances")?.toString() ?: "{}",
-        hnFirstYear = o["hn"].objIntOrNull("first_year"),
-        hnLastYear = o["hn"].objIntOrNull("last_year"),
-        score = o["score"]?.jsonPrimitive?.doubleOrNull ?: 0.0
-    )
-
-    private fun parseMention(o: JsonObject) = MentionEntity(
-        hnCommentId = o.requiredLong("hn_comment_id"),
-        hnUrl = o.string("hn_url"),
-        vid = o.requiredString("vid"),
-        author = o.string("author"),
-        month = o.string("month"),
-        storyTitle = o.string("story_title"),
-        stance = o.string("stance"),
-        why = o.string("why"),
-        quote = o.string("quote"),
-        text = o.string("text")
-    )
-
-    private fun parseRelated(o: JsonObject): List<RelatedVideoEntity> =
-        o["related"]?.jsonArray.orEmpty().map { item ->
-            val r = item.jsonObject
-            RelatedVideoEntity(o.requiredString("vid"), r.requiredString("vid"), r["shared_recommenders"]?.jsonPrimitive?.intOrNull ?: 0)
-        }
-
-    private fun JsonObject.string(key: String) = this[key]?.jsonPrimitive?.contentOrNull.orEmpty()
-    private fun JsonObject.requiredString(key: String) = string(key).also { require(it.isNotBlank()) { "Missing required '$key'" } }
-    private fun JsonObject.requiredLong(key: String) = this[key]?.jsonPrimitive?.longOrNull ?: error("Missing required '$key'")
-    private fun JsonElement?.objInt(key: String) = this?.jsonObject?.get(key)?.jsonPrimitive?.intOrNull ?: 0
-    private fun JsonElement?.objIntOrNull(key: String) = this?.jsonObject?.get(key)?.jsonPrimitive?.intOrNull
 
     companion object {
         const val EXPORT_DATE = "2026-10-31"
