@@ -33,6 +33,49 @@ interface NerdTubeDao {
     suspend fun browseVideos(type: String, topic: String, sort: String, limit: Int, offset: Int): List<VideoEntity>
     @Query("SELECT * FROM mentions WHERE vid = :vid AND stance IN ('rec', 'strong_rec') ORDER BY month DESC") suspend fun recommendationsFor(vid: String): List<MentionEntity>
 
+    @Query("""
+        WITH seed_edges(candidateVid, affinity) AS (
+            SELECT rv.relatedVid,
+                rv.sharedRecommenders * (
+                    CASE WHEN le.likedAt IS NOT NULL THEN 3
+                         WHEN le.watchLaterAt IS NOT NULL THEN 2
+                         ELSE 1 END
+                )
+            FROM related_videos rv
+            INNER JOIN library_entries le ON le.vid = rv.vid
+            WHERE le.likedAt IS NOT NULL OR le.watchLaterAt IS NOT NULL OR le.lastWatchedAt IS NOT NULL
+
+            UNION ALL
+
+            SELECT rv.vid,
+                rv.sharedRecommenders * (
+                    CASE WHEN le.likedAt IS NOT NULL THEN 3
+                         WHEN le.watchLaterAt IS NOT NULL THEN 2
+                         ELSE 1 END
+                )
+            FROM related_videos rv
+            INNER JOIN library_entries le ON le.vid = rv.relatedVid
+            WHERE le.likedAt IS NOT NULL OR le.watchLaterAt IS NOT NULL OR le.lastWatchedAt IS NOT NULL
+        ),
+        ranked AS (
+            SELECT candidateVid, SUM(affinity) AS affinity
+            FROM seed_edges
+            GROUP BY candidateVid
+        )
+        SELECT videos.*
+        FROM videos
+        INNER JOIN ranked ON ranked.candidateVid = videos.vid
+        WHERE videos.shelfLife != 'news'
+          AND NOT EXISTS (
+              SELECT 1 FROM library_entries seen
+              WHERE seen.vid = videos.vid
+                AND (seen.likedAt IS NOT NULL OR seen.watchLaterAt IS NOT NULL OR seen.lastWatchedAt IS NOT NULL)
+          )
+        ORDER BY ranked.affinity DESC, videos.score DESC
+        LIMIT :limit
+    """)
+    suspend fun personalizedVideos(limit: Int): List<VideoEntity>
+
     @Query("SELECT * FROM library_entries WHERE vid = :vid LIMIT 1")
     suspend fun libraryEntry(vid: String): LibraryEntryEntity?
 
