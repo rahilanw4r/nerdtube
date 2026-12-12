@@ -8,6 +8,11 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -62,8 +67,24 @@ private fun NerdTubeScaffold() {
     val isDetail = destination?.hasRoute<DetailRoute>() == true
     CompositionLocalProvider(LocalMiddleFrameThumbnails provides middleFrame) {
     Scaffold(
+        modifier = Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                listOf(
+                    MaterialTheme.colorScheme.background,
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.045f),
+                    MaterialTheme.colorScheme.background
+                )
+            )
+        ),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                    actionIconContentColor = MaterialTheme.colorScheme.onSurface
+                ),
                 title = { Text("NerdTube", style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     if (isDetail) IconButton(onClick = { navController.popBackStack() }) {
@@ -78,7 +99,10 @@ private fun NerdTubeScaffold() {
             )
         },
         bottomBar = {
-            if (!isDetail) NavigationBar {
+            if (!isDetail) NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
+                tonalElevation = 0.dp
+            ) {
                 NavigationBarItem(destination?.hasRoute<HomeRoute>() == true, { navController.navigate(HomeRoute) { popUpTo<HomeRoute> { saveState = true }; launchSingleTop = true; restoreState = true } }, { Icon(Icons.Outlined.Home, contentDescription = "Home") }, label = { Text("Home") })
                 NavigationBarItem(destination?.hasRoute<BrowseRoute>() == true, { navController.navigate(BrowseRoute) { popUpTo<HomeRoute> { saveState = true }; launchSingleTop = true; restoreState = true } }, { Icon(Icons.Outlined.Explore, contentDescription = "Browse") }, label = { Text("Browse") })
                 NavigationBarItem(destination?.hasRoute<SearchRoute>() == true, { navController.navigate(SearchRoute) { popUpTo<HomeRoute> { saveState = true }; launchSingleTop = true; restoreState = true } }, { Icon(Icons.Outlined.Search, contentDescription = "Search") }, label = { Text("Search") })
