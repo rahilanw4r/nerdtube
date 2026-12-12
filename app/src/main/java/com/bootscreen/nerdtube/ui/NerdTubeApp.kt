@@ -1,6 +1,7 @@
 package com.bootscreen.nerdtube.ui
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
@@ -24,7 +25,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.bootscreen.nerdtube.ui.navigation.*
-import com.bootscreen.nerdtube.ui.screens.EmptyDestinationScreen
 import com.bootscreen.nerdtube.ui.detail.DetailScreen
 import com.bootscreen.nerdtube.ui.library.LibraryScreen
 import com.bootscreen.nerdtube.ui.settings.SettingsScreen
@@ -44,7 +44,7 @@ fun NerdTubeApp() {
                 title = { Text("NerdTube", style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     if (isDetail) IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.Outlined.Home, contentDescription = "Back")
+                        Icon(Icons.Outlined.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
