@@ -46,3 +46,14 @@
 - User input is tokenized into quoted AND-prefix terms. Raw FTS operators and column expressions are not accepted from user input.
 - Search ranking uses FTS5 BM25 relevance. Browse filters and sorting remain available; blank Browse queries use the normal catalogue query.
 - Search is local and works offline. This is lexical full-text search, not semantic/vector search.
+
+
+## Milestone 5 — indexed search implementation notes
+- The Room DAO exposes FTS5 search through a parameterized raw query because the virtual FTS tables are installed by SQL migrations/callbacks rather than declared as Room entities. User text is converted to quoted AND-prefix tokens before binding to MATCH; it is never interpolated into SQL.
+- Search ranks matching video metadata and recommendation-comment text with FTS5 BM25, deduplicates video IDs and uses dataset score as a tie-breaker.
+- CI compile-time validation caught that Room cannot validate a query against virtual tables absent from its entity model; the DAO now uses @RawQuery with bound parameters while keeping the FTS schema managed centrally.
+
+## Milestone 6 — local library
+- Liked videos, Watch later and watch history are stored in a local Room table keyed by video ID. No account, server, telemetry or cloud sync is introduced.
+- Opening a video updates its last-watched timestamp. Like and Watch later actions are available on the detail screen; the Library screen exposes three lists with per-item removal and history clearing.
+- Clearing history only nulls viewing timestamps and preserves likes and Watch later entries. Database version 3 adds the library table through a 2-to-3 migration; the existing 1-to-2 FTS migration remains intact.
