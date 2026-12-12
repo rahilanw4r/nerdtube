@@ -18,8 +18,6 @@ interface NerdTubeDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertCategories(items: List<TaxonomyCategoryEntity>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun setDatasetState(state: DatasetStateEntity)
     @Query("SELECT * FROM dataset_state WHERE id = 1") suspend fun datasetState(): DatasetStateEntity?
-    @Query("SELECT COUNT(*) FROM videos") suspend fun videoCount(): Int
-    @Query("SELECT COUNT(*) FROM mentions") suspend fun mentionCount(): Int
     @Query("SELECT * FROM videos WHERE vid = :vid LIMIT 1") suspend fun video(vid: String): VideoEntity?
     @Query("SELECT * FROM videos WHERE vid IN (:ids)") suspend fun videosByIds(ids: List<String>): List<VideoEntity>
     @Query("SELECT DISTINCT contentType FROM videos WHERE contentType != '' ORDER BY contentType") suspend fun contentTypes(): List<String>
