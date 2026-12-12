@@ -16,7 +16,7 @@ The archive is stored in the repository under the Android app's assets directory
 
 CI also generates `similar_videos.jsonl` from the archive's embedding matrix and includes that derived index in the app package. The derived index is generated during the build and is not a second source-of-truth dataset.
 
-The workflow checks the archive structure and verifies that both the source archive and generated similarity index are present inside the debug APK.
+The workflow checks the archive structure and SHA-256, then verifies that the exact source archive and generated similarity index are present in the debug APK, minified release APK and release AAB. It also hashes the archive extracted from each package to ensure the app ships the same dataset committed to the repository.
 
 ## Attribution
 
