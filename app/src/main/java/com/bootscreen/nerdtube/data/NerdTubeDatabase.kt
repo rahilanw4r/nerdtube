@@ -57,6 +57,9 @@ interface NerdTubeDao {
     @Query("DELETE FROM library_entries WHERE lastWatchedAt IS NOT NULL")
     suspend fun clearHistory()
 
+    @Query("UPDATE library_entries SET lastWatchedAt = NULL WHERE vid = :vid")
+    suspend fun clearHistoryFor(vid: String)
+
     @Query("""SELECT videos.* FROM videos INNER JOIN library_entries ON videos.vid = library_entries.vid
         WHERE library_entries.likedAt IS NOT NULL ORDER BY library_entries.likedAt DESC""")
     suspend fun likedVideos(): List<VideoEntity>
