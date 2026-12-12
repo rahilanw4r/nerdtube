@@ -25,7 +25,7 @@ fun HomeScreen(dao: NerdTubeDao) {
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Text("YOUR DAILY MIX", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text("THE HACKERTUBE INDEX", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             Text("Ideas worth your time.", style = MaterialTheme.typography.headlineMedium)
             Text("Long-form videos recommended by curious people.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
