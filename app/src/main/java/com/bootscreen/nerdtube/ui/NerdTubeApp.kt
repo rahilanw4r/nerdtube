@@ -26,6 +26,7 @@ import androidx.navigation.toRoute
 import com.bootscreen.nerdtube.ui.navigation.*
 import com.bootscreen.nerdtube.ui.screens.EmptyDestinationScreen
 import com.bootscreen.nerdtube.ui.detail.DetailScreen
+import com.bootscreen.nerdtube.ui.library.LibraryScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,7 +70,7 @@ fun NerdTubeApp() {
                 DetailScreen(dao, route.vid) { navController.popBackStack() }
             }
             composable<SearchRoute> { SearchScreen(dao) { navController.navigate(DetailRoute(it)) } }
-            composable<LibraryRoute> { EmptyDestinationScreen("YOUR LIBRARY", "Keep what matters.", "Liked videos, watch history and your Watch later list will live here.") }
+            composable<LibraryRoute> { LibraryScreen(dao) { navController.navigate(DetailRoute(it)) } }
             composable<SettingsRoute> { EmptyDestinationScreen("PREFERENCES", "Make it yours.", "Theme, thumbnail preferences and dataset information will be available here.") }
         }
     }
