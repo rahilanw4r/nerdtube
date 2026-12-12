@@ -16,6 +16,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
+      - name: Download pinned HackerTube dataset
+        run: |
+          mkdir -p app/src/main/assets
+          curl --fail --location --retry 3 --output app/src/main/assets/hackertube-data.zip https://hackertube.org/download/hackertube-data.zip
+          echo "c61bd220d1f3899152f63e6b159eece612f4da49727cc9e970bebba70279892e  app/src/main/assets/hackertube-data.zip" | sha256sum --check -
       - name: Build debug APK
         run: gradle assembleDebug
       - name: Upload debug APK
