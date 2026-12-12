@@ -64,17 +64,17 @@ class DatasetImporter(private val context: Context, private val database: NerdTu
                                 val areaList = root["areas"]?.jsonArray.orEmpty()
                                 areas = areaList.map { area ->
                                     val obj = area.jsonObject
-                                    TaxonomyAreaEntity(obj.requiredString("id"), obj.requiredString("name"))
+                                    TaxonomyAreaEntity(obj["id"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() } ?: error("Taxonomy area missing id"), obj["name"]?.jsonPrimitive?.content ?: error("Taxonomy area missing name"))
                                 }
                                 categories = areaList.flatMap { area ->
                                     val areaObj = area.jsonObject
-                                    val areaId = areaObj.requiredString("id")
-                                    val areaName = areaObj.requiredString("name")
+                                    val areaId = areaObj["id"]?.jsonPrimitive?.content ?: error("Taxonomy area missing id")
+                                    val areaName = areaObj["name"]?.jsonPrimitive?.content ?: error("Taxonomy area missing name")
                                     areaObj["categories"]?.jsonArray.orEmpty().map { category ->
                                         val obj = category.jsonObject
                                         TaxonomyCategoryEntity(
-                                            id = obj.requiredString("id"),
-                                            name = obj.requiredString("name"),
+                                            id = obj["id"]?.jsonPrimitive?.content ?: error("Taxonomy category missing id"),
+                                            name = obj["name"]?.jsonPrimitive?.content ?: error("Taxonomy category missing name"),
                                             description = obj["description"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                                             areaId = areaId,
                                             areaName = areaName
