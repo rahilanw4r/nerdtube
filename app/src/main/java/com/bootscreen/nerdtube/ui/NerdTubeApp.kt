@@ -8,6 +8,8 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.Brush
@@ -99,10 +101,19 @@ private fun NerdTubeScaffold() {
             )
         },
         bottomBar = {
-            if (!isDetail) NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
-                tonalElevation = 0.dp
+            if (!isDetail) Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(30.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                tonalElevation = 2.dp,
+                shadowElevation = 10.dp,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.42f))
             ) {
+                NavigationBar(
+                    containerColor = Color.Transparent,
+                    tonalElevation = 0.dp
+                ) {
                 NavigationBarItem(destination?.hasRoute<HomeRoute>() == true, { navController.navigate(HomeRoute) { popUpTo<HomeRoute> { saveState = true }; launchSingleTop = true; restoreState = true } }, { Icon(Icons.Outlined.Home, contentDescription = "Home") }, label = { Text("Home") })
                 NavigationBarItem(destination?.hasRoute<BrowseRoute>() == true, { navController.navigate(BrowseRoute) { popUpTo<HomeRoute> { saveState = true }; launchSingleTop = true; restoreState = true } }, { Icon(Icons.Outlined.Explore, contentDescription = "Browse") }, label = { Text("Browse") })
                 NavigationBarItem(destination?.hasRoute<SearchRoute>() == true, { navController.navigate(SearchRoute) { popUpTo<HomeRoute> { saveState = true }; launchSingleTop = true; restoreState = true } }, { Icon(Icons.Outlined.Search, contentDescription = "Search") }, label = { Text("Search") })
