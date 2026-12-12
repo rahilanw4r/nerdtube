@@ -9,6 +9,10 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import com.bootscreen.nerdtube.data.DatabaseProvider
+import com.bootscreen.nerdtube.ui.home.HomeScreen
+import com.bootscreen.nerdtube.ui.browse.BrowseScreen
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.padding
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -23,6 +27,8 @@ import com.bootscreen.nerdtube.ui.screens.EmptyDestinationScreen
 @Composable
 fun NerdTubeApp() {
     val navController = rememberNavController()
+    val context = LocalContext.current
+    val dao = remember(context) { DatabaseProvider.get(context).dao() }
     val entry by navController.currentBackStackEntryAsState()
     val destination = entry?.destination
 
@@ -66,10 +72,10 @@ fun NerdTubeApp() {
     ) { padding ->
         NavHost(navController = navController, startDestination = HomeRoute, modifier = Modifier.padding(padding)) {
             composable<HomeRoute> {
-                EmptyDestinationScreen("YOUR DAILY MIX", "Ideas worth your time.", "Thoughtful talks, useful tutorials and fascinating discoveries. Your library starts here.")
+                HomeScreen(dao)
             }
             composable<BrowseRoute> {
-                EmptyDestinationScreen("EXPLORE", "Browse the long-form.", "Explore talks, lectures, tutorials and documentaries by topic.")
+                BrowseScreen(dao)
             }
             composable<SearchRoute> {
                 EmptyDestinationScreen("FIND SOMETHING", "Search with intent.", "Search videos, channels, topics and the Hacker News discussions behind them.")
