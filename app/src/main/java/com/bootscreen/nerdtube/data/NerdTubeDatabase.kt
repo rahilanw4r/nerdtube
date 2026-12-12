@@ -22,6 +22,13 @@ interface NerdTubeDao {
     @Query("SELECT * FROM videos WHERE shelfLife != 'news' AND hnRecommenders > 0 ORDER BY score DESC LIMIT :limit")
     suspend fun recommendedVideos(limit: Int): List<VideoEntity>
     @Query("SELECT * FROM videos WHERE vid = :vid LIMIT 1") suspend fun video(vid: String): VideoEntity?
+    @Query("SELECT DISTINCT contentType FROM videos WHERE contentType != '' ORDER BY contentType") suspend fun contentTypes(): List<String>
+    @Query("SELECT DISTINCT primaryTopic FROM videos WHERE primaryTopic != '' ORDER BY primaryTopic") suspend fun topics(): List<String>
+    @Query("SELECT * FROM videos WHERE shelfLife != 'news' AND hnRecommenders > 0 ORDER BY score DESC LIMIT :limit")
+    suspend fun homePicks(limit: Int): List<VideoEntity>
+    @Query("SELECT * FROM videos WHERE shelfLife != 'news' AND (:type = '' OR contentType = :type) AND (:topic = '' OR primaryTopic = :topic) AND (:query = '' OR title LIKE '%' || :query || '%' OR channel LIKE '%' || :query || '%' OR summary LIKE '%' || :query || '%' OR whyHn LIKE '%' || :query || '%') ORDER BY CASE WHEN :sort = 'discussed' THEN hnMentions END DESC, CASE WHEN :sort = 'recommenders' THEN hnRecommenders END DESC, CASE WHEN :sort = 'recent' THEN hnLastYear END DESC, CASE WHEN :sort = 'score' THEN score END DESC, score DESC LIMIT :limit OFFSET :offset")
+    suspend fun browseVideos(type: String, topic: String, query: String, sort: String, limit: Int, offset: Int): List<VideoEntity>
+
     @Query("SELECT * FROM mentions WHERE vid = :vid AND stance IN ('rec', 'strong_rec') ORDER BY month DESC")
     suspend fun recommendationsFor(vid: String): List<MentionEntity>
 }
