@@ -28,3 +28,12 @@
 - Thumbnails use the standard YouTube image endpoint derived from the dataset video ID and are loaded with Coil. Videos are not downloaded or re-hosted.
 - Browse uses bounded result batches with a Load more control. Search remains a simple local LIKE query in this milestone; proper SQLite FTS5 is Milestone 5.
 - Video detail navigation and playback are intentionally deferred to Milestone 4.
+
+
+## Milestone 4 — video detail and playback
+
+- Tapping a video from Home or Browse opens a typed, video-ID-backed detail destination.
+- Playback is an Android WebView containing YouTube's official privacy-enhanced `youtube-nocookie.com` iframe embed. Playback requires a user gesture; the app does not download, cache, proxy, or re-host video media.
+- The detail screen displays only fields present in the installed HackerTube export: title, channel, summary, recommendation rationale, content type, level, primary topic, tags, HN recommendation counts and year range. It does not fabricate duration, upload date, view count, or availability.
+- Recommendation comments are loaded from the local Room mentions table and attributed to their Hacker News author, month and story title. Each entry links to its original HN discussion URL; the featured comment can link directly to its comment ID.
+- The app can open the original YouTube URL externally as a fallback. Internet permission is required for remote thumbnails and embedded playback; catalogue metadata and comments remain local/offline.
