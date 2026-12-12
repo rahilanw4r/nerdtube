@@ -68,7 +68,7 @@ fun NerdTubeApp() {
             composable<BrowseRoute> { BrowseScreen(dao) { navController.navigate(DetailRoute(it)) } }
             composable<DetailRoute> { backStackEntry ->
                 val route = backStackEntry.toRoute<DetailRoute>()
-                DetailScreen(dao, route.vid) { navController.popBackStack() }
+                DetailScreen(dao, route.vid, onBack = { navController.popBackStack() }, onVideoClick = { navController.navigate(DetailRoute(it)) })
             }
             composable<SearchRoute> { SearchScreen(dao) { navController.navigate(DetailRoute(it)) } }
             composable<LibraryRoute> { LibraryScreen(dao) { navController.navigate(DetailRoute(it)) } }
