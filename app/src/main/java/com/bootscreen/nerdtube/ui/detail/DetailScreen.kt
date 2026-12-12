@@ -1,0 +1,235 @@
+package com.bootscreen.nerdtube.ui.detail
+
+import android.content.Intent
+import android.net.Uri
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Divider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.bootscreen.nerdtube.data.MentionEntity
+import com.bootscreen.nerdtube.data.NerdTubeDao
+import com.bootscreen.nerdtube.data.VideoEntity
+
+@Composable
+fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var video by remember(vid) { mutableStateOf<VideoEntity?>(null) }
+    var comments by remember(vid) { mutableStateOf<List<MentionEntity>>(emptyList()) }
+    var loading by remember(vid) { mutableStateOf(true) }
+
+    LaunchedEffect(dao, vid) {
+        loading = true
+        video = dao.video(vid)
+        comments = dao.recommendationsFor(vid)
+        loading = false
+    }
+
+    if (loading) {
+        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text("Loading video details…")
+        }
+        return
+    }
+
+    val item = video
+    if (item == null) {
+        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("VIDEO NOT FOUND", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text("This video is not present in the installed dataset.", style = MaterialTheme.typography.titleLarge)
+            OutlinedButton(onClick = onBack) { Text("Go back") }
+        }
+        return
+    }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            OutlinedButton(onClick = onBack, modifier = Modifier.padding(start = 16.dp, top = 8.dp)) {
+                Text("← Back")
+            }
+        }
+        item { YouTubeEmbed(vid = item.vid) }
+        item {
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(item.title, style = MaterialTheme.typography.headlineSmall)
+                if (item.channel.isNotBlank()) Text(item.channel, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val facts = listOfNotNull(
+                    item.contentType.takeIf { it.isNotBlank() }?.replaceFirstChar { c -> c.uppercase() },
+                    item.level.takeIf { it.isNotBlank() }?.replaceFirstChar { c -> c.uppercase() },
+                    item.primaryTopic.takeIf { it.isNotBlank() }
+                ).joinToString(" · ")
+                if (facts.isNotBlank()) Text(facts, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    "${item.hnRecommenders} recommenders · ${item.hnMentions} mentions",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (item.summary.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("ABOUT THIS VIDEO", style = MaterialTheme.typography.labelMedium)
+                    Text(item.summary, style = MaterialTheme.typography.bodyMedium)
+                }
+                if (item.whyHn.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text("WHY PEOPLE RECOMMEND IT", style = MaterialTheme.typography.labelMedium)
+                    Text(item.whyHn, style = MaterialTheme.typography.bodyMedium)
+                }
+                if (item.quoteText?.isNotBlank() == true) {
+                    Spacer(Modifier.height(4.dp))
+                    Text("FEATURED RECOMMENDATION", style = MaterialTheme.typography.labelMedium)
+                    Text("“${item.quoteText}”", style = MaterialTheme.typography.bodyMedium)
+                    val quoteLink = item.quoteHnCommentId?.let { "https://news.ycombinator.com/item?id=$it" }
+                    if (quoteLink != null) {
+                        TextButtonLink("Open original comment", quoteLink)
+                    }
+                }
+                val tags = runCatching {
+                    org.json.JSONArray(item.tagsJson).let { array -> (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() } }
+                }.getOrDefault(emptyList())
+                if (tags.isNotEmpty()) {
+                    Text("TOPICS", style = MaterialTheme.typography.labelMedium)
+                    Text(tags.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                val years = listOfNotNull(item.hnFirstYear?.toString(), item.hnLastYear?.toString()).distinct().joinToString(" – ")
+                if (years.isNotBlank()) Text("Recommended on Hacker News: $years", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Divider()
+                Spacer(Modifier.height(6.dp))
+                Text("THE HACKER NEWS DISCUSSION", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "${comments.size} recommendation comments from the dataset",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        if (comments.isEmpty()) {
+            item {
+                Text(
+                    "No recommendation comments are available for this video in the installed export.",
+                    Modifier.padding(horizontal = 20.dp),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+        items(comments, key = { "${it.hnCommentId}-${it.vid}" }) { comment ->
+            RecommendationComment(comment) {
+                openExternal(context, comment.hnUrl)
+            }
+        }
+        item {
+            Button(
+                onClick = { openExternal(context, item.url) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+            ) { Text("Open video on YouTube") }
+        }
+    }
+}
+
+@Composable
+private fun RecommendationComment(comment: MentionEntity, onOpen: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(comment.author.ifBlank { "Hacker News user" }, style = MaterialTheme.typography.titleSmall)
+            Text(comment.month, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (comment.storyTitle.isNotBlank()) Text(comment.storyTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        val body = comment.text.ifBlank { comment.quote.ifBlank { comment.why } }
+        if (body.isNotBlank()) Text(body, style = MaterialTheme.typography.bodyMedium)
+        if (comment.why.isNotBlank() && comment.why != body) {
+            Text("Context: ${comment.why}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        OutlinedButton(onClick = onOpen) { Text("Open Hacker News thread") }
+        Divider()
+    }
+}
+
+@Composable
+private fun TextButtonLink(label: String, url: String) {
+    val context = LocalContext.current
+    androidx.compose.material3.TextButton(onClick = { openExternal(context, url) }) { Text(label) }
+}
+
+private fun openExternal(context: android.content.Context, url: String) {
+    if (url.isBlank()) return
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+}
+
+@Composable
+private fun YouTubeEmbed(vid: String) {
+    val webView = remember(vid) {
+        WebView(androidx.compose.ui.platform.LocalContext.current).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = false
+            settings.mediaPlaybackRequiresUserGesture = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val target = request?.url?.toString().orEmpty()
+                    return !target.startsWith("https://www.youtube-nocookie.com/") &&
+                        !target.startsWith("https://www.youtube.com/")
+                }
+            }
+            val html = """
+                <!doctype html><html><head>
+                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+                <style>html,body{margin:0;padding:0;background:#000;width:100%;height:100%;overflow:hidden}
+                iframe{border:0;width:100%;height:100%}</style></head><body>
+                <iframe src="https://www.youtube-nocookie.com/embed/$vid?playsinline=1&rel=0"
+                title="YouTube video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+                </body></html>
+            """.trimIndent()
+            loadDataWithBaseURL("https://www.youtube-nocookie.com/", html, "text/html", "UTF-8", null)
+        }
+    }
+    AndroidView(
+        factory = { webView },
+        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+    )
+    DisposableEffect(webView) {
+        onDispose { webView.onPause(); webView.destroy() }
+    }
+}
