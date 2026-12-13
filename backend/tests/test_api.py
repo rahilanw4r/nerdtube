@@ -4,7 +4,7 @@ import zipfile
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.scripts.import_dataset import import_archive
+from scripts.import_dataset import import_archive
 import app.db as db_module
 
 
