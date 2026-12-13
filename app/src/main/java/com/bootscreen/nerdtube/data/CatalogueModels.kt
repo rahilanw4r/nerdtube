@@ -26,6 +26,7 @@ data class VideoItem(
     val hnRecommenders: Int = 0,
     val hnFirstYear: Int? = null,
     val hnLastYear: Int? = null,
+    val durationSeconds: Int = 0,
     val score: Double = 0.0
 )
 
@@ -103,6 +104,7 @@ internal data class HackerTubeVideoDto(
     val tags: List<String> = emptyList(),
     val quote: HackerTubeQuoteDto? = null,
     val hn: HackerTubeHnDto? = null,
+    @SerialName("duration_s") val durationSeconds: Int = 0,
     val score: Double = 0.0
 ) {
     fun toVideoItem(): VideoItem = VideoItem(
@@ -122,6 +124,7 @@ internal data class HackerTubeVideoDto(
         hnRecommenders = hn?.recommenders ?: 0,
         hnFirstYear = hn?.first?.toIntOrNull(),
         hnLastYear = hn?.last?.toIntOrNull(),
+        durationSeconds = durationSeconds,
         score = score
     )
 }

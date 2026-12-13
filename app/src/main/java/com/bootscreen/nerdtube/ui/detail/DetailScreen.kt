@@ -7,44 +7,39 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -62,9 +57,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
@@ -74,10 +71,10 @@ import com.bootscreen.nerdtube.data.CatalogueRepository
 import com.bootscreen.nerdtube.data.MentionItem
 import com.bootscreen.nerdtube.data.NerdTubeDao
 import com.bootscreen.nerdtube.data.VideoItem
-import com.bootscreen.nerdtube.ui.components.CarouselVideoCard
+import com.bootscreen.nerdtube.ui.components.ChannelAvatar
+import com.bootscreen.nerdtube.ui.components.CompactVideoRow
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DetailScreen(
     repository: CatalogueRepository,
@@ -95,6 +92,8 @@ fun DetailScreen(
     var reloadKey by remember(vid) { mutableIntStateOf(0) }
     var isLiked by remember(vid) { mutableStateOf(false) }
     var isWatchLater by remember(vid) { mutableStateOf(false) }
+    var descriptionExpanded by remember(vid) { mutableStateOf(false) }
+    var showAllComments by remember(vid) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(repository, dao, vid, reloadKey) {
@@ -104,7 +103,7 @@ fun DetailScreen(
             val detail = repository.videoDetail(vid)
             video = detail.video
             comments = detail.mentions
-            similarVideos = runCatching { repository.relatedVideos(vid, limit = 8) }.getOrDefault(emptyList())
+            similarVideos = runCatching { repository.relatedVideos(vid, limit = 10) }.getOrDefault(emptyList())
             val loaded = detail.video
             dao.recordWatch(
                 vid = loaded.vid,
@@ -121,441 +120,301 @@ fun DetailScreen(
             isWatchLater = saved?.watchLaterAt != null
         } catch (err: Exception) {
             video = null
-            loadError = err.message ?: "Unable to load video details."
+            loadError = err.message ?: "Unable to load video."
         } finally {
             loading = false
         }
     }
 
-    if (loading) {
-        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            LinearProgressIndicator(
-                Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)),
-                strokeCap = StrokeCap.Round
-            )
-            Text("Loading video details…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        return
-    }
-
-    val item = video
-    if (item == null) {
-        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                if (loadError != null) "UNABLE TO LOAD VIDEO" else "VIDEO NOT FOUND",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                loadError ?: "This video is not available in the online catalogue.",
-                style = MaterialTheme.typography.titleLarge
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (loadError != null) {
-                    Button(onClick = { reloadKey++ }, shape = RoundedCornerShape(12.dp)) { Text("Retry") }
-                }
-                OutlinedButton(onClick = onBack, shape = RoundedCornerShape(12.dp)) { Text("Go back") }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        // Pinned full-bleed YouTube player at the top, just like YouTube mobile
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .background(Color.Black)
+        ) {
+            if (vid.matches(Regex("^[A-Za-z0-9_-]{11}$"))) {
+                YouTubeEmbed(vid = vid)
+            }
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Color.White
+                )
             }
         }
-        return
-    }
 
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            if (item.vid.matches(Regex("^[A-Za-z0-9_-]{11}$"))) {
-                YouTubeEmbed(vid = item.vid)
-            } else {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        if (loading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(strokeWidth = 2.5.dp, modifier = Modifier.size(30.dp))
+            }
+            return
+        }
+
+        val item = video
+        if (item == null) {
+            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        "Embedded playback is unavailable because this record has an invalid YouTube video ID.",
-                        Modifier.padding(18.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        loadError ?: "Video unavailable",
+                        style = MaterialTheme.typography.titleMedium
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (loadError != null) {
+                            Button(onClick = { reloadKey++ }, shape = RoundedCornerShape(50)) { Text("Retry") }
+                        }
+                        OutlinedButton(onClick = onBack, shape = RoundedCornerShape(50)) { Text("Go back") }
+                    }
                 }
             }
+            return
         }
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(item.title, style = MaterialTheme.typography.headlineSmall)
-                    if (item.channel.isNotBlank()) {
-                        Text(
-                            item.channel,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
 
-                    val badges = listOfNotNull(
-                        item.contentType.takeIf { it.isNotBlank() }?.replaceFirstChar { c -> c.uppercase() },
-                        item.level.takeIf { it.isNotBlank() }?.replaceFirstChar { c -> c.uppercase() },
-                        item.primaryTopic.takeIf { it.isNotBlank() }
-                    )
-                    if (badges.isNotEmpty()) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            badges.forEachIndexed { idx, label ->
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (idx == 0) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
-                                ) {
-                                    Text(
-                                        text = label,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (idx == 0) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 24.dp)
+        ) {
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(item.title, style = MaterialTheme.typography.headlineSmall)
 
                     val years = listOfNotNull(item.hnFirstYear?.toString(), item.hnLastYear?.toString())
                         .distinct()
-                        .joinToString(" – ")
-                    val signalText = buildString {
-                        append("${item.hnRecommenders} recommenders · ${item.hnMentions} mentions")
-                        if (years.isNotBlank()) append(" · HN $years")
-                    }
-                    Text(
-                        signalText,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (isLiked) {
-                            FilledTonalButton(
-                                onClick = {
-                                    scope.launch {
-                                        dao.removeLike(item.vid)
-                                        isLiked = false
-                                    }
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            ) {
-                                Icon(Icons.Rounded.Favorite, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Liked")
-                            }
-                        } else {
-                            OutlinedButton(
-                                onClick = {
-                                    scope.launch {
-                                        dao.addLike(
-                                            vid = item.vid,
-                                            title = item.title,
-                                            channel = item.channel,
-                                            primaryTopic = item.primaryTopic,
-                                            contentType = item.contentType,
-                                            hnRecommenders = item.hnRecommenders,
-                                            hnMentions = item.hnMentions,
-                                            timestamp = System.currentTimeMillis()
-                                        )
-                                        isLiked = true
-                                    }
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                            ) {
-                                Icon(Icons.Outlined.FavoriteBorder, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Like")
-                            }
-                        }
-
-                        if (isWatchLater) {
-                            FilledTonalButton(
-                                onClick = {
-                                    scope.launch {
-                                        dao.removeWatchLater(item.vid)
-                                        isWatchLater = false
-                                    }
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            ) {
-                                Icon(Icons.Rounded.Bookmark, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Saved")
-                            }
-                        } else {
-                            OutlinedButton(
-                                onClick = {
-                                    scope.launch {
-                                        dao.addWatchLater(
-                                            vid = item.vid,
-                                            title = item.title,
-                                            channel = item.channel,
-                                            primaryTopic = item.primaryTopic,
-                                            contentType = item.contentType,
-                                            hnRecommenders = item.hnRecommenders,
-                                            hnMentions = item.hnMentions,
-                                            timestamp = System.currentTimeMillis()
-                                        )
-                                        isWatchLater = true
-                                    }
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                            ) {
-                                Icon(Icons.Outlined.BookmarkBorder, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Save")
-                            }
-                        }
-
-                        Spacer(Modifier.weight(1f))
-
-                        OutlinedButton(
-                            onClick = { openExternal(context, item.url.ifBlank { "https://www.youtube.com/watch?v=${item.vid}" }) },
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = "Open on YouTube", modifier = Modifier.size(16.dp))
-                        }
-                    }
-
-                    if (item.summary.isNotBlank()) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        .joinToString("–")
+                    val subline = listOfNotNull(
+                        "${item.hnRecommenders} HN recommenders".takeIf { item.hnRecommenders > 0 },
+                        "${item.hnMentions} comments".takeIf { item.hnMentions > 0 },
+                        years.takeIf { it.isNotBlank() }
+                    ).joinToString(" · ")
+                    if (subline.isNotBlank()) {
                         Text(
-                            "ABOUT THIS VIDEO",
-                            style = MaterialTheme.typography.labelSmall,
+                            subline,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Text(item.summary, style = MaterialTheme.typography.bodyMedium)
                     }
 
-                    if (item.whyHn.isNotBlank()) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            "WHY PEOPLE RECOMMEND IT",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(item.whyHn, style = MaterialTheme.typography.bodyMedium)
-                    }
-
-                    val quoteText = item.quote?.text
-                    if (!quoteText.isNullOrBlank()) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant
+                    if (item.channel.isNotBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Row(Modifier.height(IntrinsicSize.Min)) {
-                                Box(
-                                    Modifier
-                                        .width(4.dp)
-                                        .fillMaxHeight()
-                                        .background(MaterialTheme.colorScheme.primary)
-                                )
-                                Column(
-                                    Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
+                            ChannelAvatar(item.channel, modifier = Modifier.size(32.dp))
+                            Column {
+                                Text(item.channel, style = MaterialTheme.typography.titleSmall)
+                                if (item.primaryTopic.isNotBlank()) {
                                     Text(
-                                        "FEATURED RECOMMENDATION",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Text(
-                                        "“$quoteText”",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontStyle = FontStyle.Italic
-                                    )
-                                    val quoteLink = item.quote.hnCommentId?.let { "https://news.ycombinator.com/item?id=$it" }
-                                    if (quoteLink != null) {
-                                        TextButtonLink("Open original comment", quoteLink)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    val tags = item.tags.filter { it.isNotBlank() }
-                    if (tags.isNotEmpty()) {
-                        Text(
-                            "TOPICS",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            tags.forEach { tag ->
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant
-                                ) {
-                                    Text(
-                                        tag,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        style = MaterialTheme.typography.labelSmall,
+                                        item.primaryTopic,
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
                         }
                     }
-                }
-            }
-        }
 
-        if (similarVideos.isNotEmpty()) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("More like this", style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            "Related videos from Hacker News co-recommendations.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        YtActionPill(
+                            icon = if (isLiked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
+                            label = if (isLiked) "Liked" else "Like",
+                            active = isLiked,
+                            onClick = {
+                                scope.launch {
+                                    if (isLiked) dao.removeLike(item.vid)
+                                    else dao.addLike(
+                                        vid = item.vid,
+                                        title = item.title,
+                                        channel = item.channel,
+                                        primaryTopic = item.primaryTopic,
+                                        contentType = item.contentType,
+                                        hnRecommenders = item.hnRecommenders,
+                                        hnMentions = item.hnMentions,
+                                        timestamp = System.currentTimeMillis()
+                                    )
+                                    isLiked = !isLiked
+                                }
+                            }
+                        )
+                        YtActionPill(
+                            icon = if (isWatchLater) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
+                            label = if (isWatchLater) "Saved" else "Watch later",
+                            active = isWatchLater,
+                            onClick = {
+                                scope.launch {
+                                    if (isWatchLater) dao.removeWatchLater(item.vid)
+                                    else dao.addWatchLater(
+                                        vid = item.vid,
+                                        title = item.title,
+                                        channel = item.channel,
+                                        primaryTopic = item.primaryTopic,
+                                        contentType = item.contentType,
+                                        hnRecommenders = item.hnRecommenders,
+                                        hnMentions = item.hnMentions,
+                                        timestamp = System.currentTimeMillis()
+                                    )
+                                    isWatchLater = !isWatchLater
+                                }
+                            }
+                        )
+                        YtActionPill(
+                            icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                            label = "YouTube",
+                            active = false,
+                            onClick = {
+                                openExternal(context, item.url.ifBlank { "https://www.youtube.com/watch?v=${item.vid}" })
+                            }
                         )
                     }
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(similarVideos, key = { "similar-${it.vid}" }) { related ->
-                            CarouselVideoCard(related) { onVideoClick(related.vid) }
+
+                    if (item.whyHn.isNotBlank() || item.summary.isNotBlank()) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { descriptionExpanded = !descriptionExpanded },
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Column(
+                                Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        if (item.whyHn.isNotBlank()) "Why HN recommends it" else "Description",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Icon(
+                                        if (descriptionExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                val previewText = item.whyHn.ifBlank { item.summary }
+                                Text(
+                                    text = previewText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = if (descriptionExpanded) Int.MAX_VALUE else 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (descriptionExpanded) {
+                                    if (item.summary.isNotBlank() && item.whyHn.isNotBlank()) {
+                                        Text(
+                                            item.summary,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    val quoteText = item.quote?.text
+                                    if (!quoteText.isNullOrBlank()) {
+                                        Text(
+                                            "“$quoteText”",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontStyle = FontStyle.Italic
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
-        }
 
-        item {
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Hacker News discussion", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    "${comments.size} recommendation comments",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        if (comments.isEmpty()) {
-            item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Text(
-                        "No recommendation comments are available for this video.",
-                        Modifier.padding(18.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        items(comments, key = { "${it.hnCommentId}-${it.author}-${it.month}" }) { comment ->
-            RecommendationComment(comment) {
-                openExternal(context, comment.hnUrl)
-            }
-        }
-    }
-}
-
-@Composable
-private fun RecommendationComment(comment: MentionItem, onOpen: () -> Unit) {
-    val authorName = comment.author.ifBlank { "Hacker News user" }
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-    ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+            if (comments.isNotEmpty()) {
+                item {
                     Surface(
-                        modifier = Modifier.size(26.dp),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showAllComments = !showAllComments },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                authorName.first().uppercase(),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
+                        Column(
+                            Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "HN Comments · ${comments.size}",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    if (showAllComments) "Hide" else "Show all",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+                            if (!showAllComments) {
+                                val top = comments.first()
+                                val body = top.text.ifBlank { top.quote.ifBlank { top.why } }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    ChannelAvatar(top.author.ifBlank { "H" }, modifier = Modifier.size(24.dp))
+                                    Text(
+                                        text = body,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                     }
-                    Text(authorName, style = MaterialTheme.typography.titleSmall)
                 }
-                if (comment.month.isNotBlank()) {
+            }
+
+            if (showAllComments) {
+                items(comments, key = { "${it.hnCommentId}-${it.author}-${it.month}" }) { comment ->
+                    CommentRow(comment) { openExternal(context, comment.hnUrl) }
+                }
+            }
+
+            if (similarVideos.isNotEmpty()) {
+                item {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outline
+                    )
                     Text(
-                        comment.month,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        "Up next",
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.titleSmall
                     )
                 }
-            }
-            if (comment.storyTitle.isNotBlank()) {
-                Text(
-                    comment.storyTitle,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            val body = comment.text.ifBlank { comment.quote.ifBlank { comment.why } }
-            if (body.isNotBlank()) {
-                Text(body, style = MaterialTheme.typography.bodyMedium)
-            }
-            if (comment.why.isNotBlank() && comment.why != body) {
-                Text(
-                    "Context: ${comment.why}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onOpen) {
-                    Text("Open HN thread")
-                    Spacer(Modifier.width(4.dp))
-                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
+                items(similarVideos, key = { "related-${it.vid}" }) { related ->
+                    CompactVideoRow(related, onClick = { onVideoClick(related.vid) })
                 }
             }
         }
@@ -563,13 +422,72 @@ private fun RecommendationComment(comment: MentionItem, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun TextButtonLink(label: String, url: String) {
-    val context = LocalContext.current
-    TextButton(
-        onClick = { openExternal(context, url) },
-        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+private fun YtActionPill(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(50),
+        color = if (active) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.surfaceVariant
     ) {
-        Text(label)
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(17.dp),
+                tint = if (active) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (active) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground
+            )
+        }
+    }
+}
+
+@Composable
+private fun CommentRow(comment: MentionItem, onOpen: () -> Unit) {
+    val authorName = comment.author.ifBlank { "hn_user" }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ChannelAvatar(authorName, modifier = Modifier.size(24.dp))
+            Text(
+                "@$authorName · ${comment.month}".trimEnd(' ', '·'),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        val body = comment.text.ifBlank { comment.quote.ifBlank { comment.why } }
+        if (body.isNotBlank()) {
+            Text(body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 32.dp))
+        }
+        if (comment.hnUrl.isNotBlank()) {
+            TextButton(
+                onClick = onOpen,
+                modifier = Modifier.padding(start = 24.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+            ) {
+                Text("Open on HN", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+            }
+        }
     }
 }
 
@@ -600,7 +518,6 @@ private fun YouTubeEmbed(vid: String) {
             settings.allowContentAccess = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             webChromeClient = WebChromeClient()
-            // YouTube's embedded player may rely on third-party cookies in WebView.
             android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -624,19 +541,10 @@ private fun YouTubeEmbed(vid: String) {
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { webView.onPause() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { webView.onResume() }
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .aspectRatio(16f / 9f),
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        AndroidView(
-            factory = { webView },
-            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp))
-        )
-    }
+    AndroidView(
+        factory = { webView },
+        modifier = Modifier.fillMaxSize()
+    )
     DisposableEffect(webView) {
         onDispose { webView.onPause(); webView.destroy() }
     }
