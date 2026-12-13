@@ -51,10 +51,12 @@ def page_size(limit: int) -> int:
 
 
 def base_video_query() -> str:
-    return """SELECT vid, url, title, channel, summary, why_hn, content_type,
-        level, shelf_life, primary_topic, tags_json, categories_json, quote_json,
-        hn_json, hn_mentions, hn_recommenders, hn_rec_months, hn_strong_recs,
-        hn_first_year, hn_last_year, score FROM videos"""
+    return """SELECT videos.vid, videos.url, videos.title, videos.channel, videos.summary,
+        videos.why_hn, videos.content_type, videos.level, videos.shelf_life,
+        videos.primary_topic, videos.tags_json, videos.categories_json, videos.quote_json,
+        videos.hn_json, videos.hn_mentions, videos.hn_recommenders, videos.hn_rec_months,
+        videos.hn_strong_recs, videos.hn_first_year, videos.hn_last_year, videos.score
+        FROM videos"""
 
 
 @app.get("/health")
