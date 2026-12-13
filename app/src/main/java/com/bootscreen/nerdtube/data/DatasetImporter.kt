@@ -111,6 +111,7 @@ class DatasetImporter(private val context: Context, private val database: NerdTu
                     importedAtEpochMillis = System.currentTimeMillis()
                 )
             )
+            }
         }
     }
 
