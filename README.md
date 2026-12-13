@@ -42,9 +42,9 @@ Requirements: JDK 17 and Android SDK 36.
 
 ### Running locally
 
-The verified HackerTube archive is stored at `app/src/main/assets/hackertube-data.zip` and packaged inside the APK. GitHub Actions verifies its SHA-256 checksum before every build; if the file is missing on a clean checkout, CI downloads the pinned archive and commits the verified copy to the default branch. The build also generates `app/src/main/assets/similar_videos.jsonl` from the archive and packages that index in the APK. A CI verification step checks that both assets are actually present in the built APK.
+The verified HackerTube archive is committed at `app/src/main/assets/hackertube-data.zip` and packaged inside the APK and AAB. GitHub Actions verifies its SHA-256 checksum, ZIP integrity and required entries before every build; it fails if the committed asset is missing or modified. The build generates `app/src/main/assets/similar_videos.jsonl` from the archive and packages that index too. CI verifies both assets inside the debug APK, minified release APK and release AAB.
 
-For a local build, check out the repository after the dataset asset has been committed. If you are building before that initial CI commit, download the pinned archive (SHA-256 `c61bd220d1f3899152f63e6b159eece612f4da49727cc9e970bebba70279892e`) into `app/src/main/assets/hackertube-data.zip`, then generate the similarity index with `python scripts/build_similarity.py app/src/main/assets/hackertube-data.zip app/src/main/assets/similar_videos.jsonl`.
+For a local build, check out the repository with the committed dataset asset, install Python with NumPy 2.2.6, and generate the similarity index with `python scripts/build_similarity.py app/src/main/assets/hackertube-data.zip app/src/main/assets/similar_videos.jsonl` before running Gradle.
 
 The GitHub Actions workflow downloads the pinned HackerTube archive, verifies its SHA-256 checksum, generates the local nearest-neighbour index and builds debug APK, release APK and AAB artifacts. Release outputs are unsigned unless a signing configuration is added.
 
