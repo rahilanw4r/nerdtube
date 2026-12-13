@@ -7,7 +7,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 
 @Dao
 interface NerdTubeDao {
@@ -25,7 +26,7 @@ interface NerdTubeDao {
     @Query("SELECT * FROM videos WHERE shelfLife != 'news' AND hnRecommenders > 0 ORDER BY score DESC LIMIT :limit") suspend fun homePicks(limit: Int): List<VideoEntity>
 
     @androidx.room.RawQuery
-    suspend fun searchVideos(query: androidx.sqlite.db.SupportSQLiteQuery): List<VideoEntity>
+    suspend fun searchVideos(query: androidx.room.RoomRawQuery): List<VideoEntity>
 
     @Query("SELECT * FROM videos WHERE shelfLife != 'news' AND (:type = '' OR contentType = :type) AND (:topic = '' OR primaryTopic = :topic) ORDER BY CASE WHEN :sort = 'discussed' THEN hnMentions END DESC, CASE WHEN :sort = 'recommenders' THEN hnRecommenders END DESC, CASE WHEN :sort = 'recent' THEN hnLastYear END DESC, CASE WHEN :sort = 'score' THEN score END DESC, score DESC, vid LIMIT :limit OFFSET :offset")
     suspend fun browseVideos(type: String, topic: String, sort: String, limit: Int, offset: Int): List<VideoEntity>
@@ -120,11 +121,11 @@ abstract class NerdTubeDatabase : RoomDatabase() {
     abstract fun dao(): NerdTubeDao
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
-            override fun migrate(db: SupportSQLiteDatabase) = FtsSchema.install(db)
+            override fun migrate(connection: SQLiteConnection) = FtsSchema.install(connection)
         }
         val MIGRATION_2_3 = object : Migration(2, 3) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("CREATE TABLE IF NOT EXISTS library_entries (vid TEXT NOT NULL PRIMARY KEY, likedAt INTEGER, watchLaterAt INTEGER, lastWatchedAt INTEGER)")
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("CREATE TABLE IF NOT EXISTS library_entries (vid TEXT NOT NULL PRIMARY KEY, likedAt INTEGER, watchLaterAt INTEGER, lastWatchedAt INTEGER)")
             }
         }
     }
