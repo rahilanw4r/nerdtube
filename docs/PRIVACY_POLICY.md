@@ -30,7 +30,7 @@ NerdTube requests internet access to load thumbnails and display the YouTube emb
 
 ## Data retention and deletion
 
-Your likes, Watch later entries, and watch history remain in the app's local database until you remove them, clear watch history, or uninstall the app. Uninstalling the app normally removes its app-specific local data. Android device backup behavior is controlled by your device and account settings.
+Your likes, Watch later entries, and watch history remain in the app's local database until you remove them, clear watch history, or uninstall the app. Uninstalling the app removes its app-specific local data. NerdTube disables Android app-data backup and device-to-device data extraction for its app data.
 
 ## Children
 
