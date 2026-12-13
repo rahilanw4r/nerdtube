@@ -4,11 +4,20 @@
     android:height="432dp"
     android:viewportWidth="432"
     android:viewportHeight="432">
-    <!-- Minimal rounded play badge centered inside the 192dp Android 12+ safe circle -->
+    <!-- Original NerdTube Liquid Glass prism mark inside 192dp Android 12+ safe zone -->
     <path
-        android:fillColor="#FF0000"
-        android:pathData="M148,168 C148,154.7 158.7,144 172,144 L260,144 C273.3,144 284,154.7 284,168 L284,264 C284,277.3 273.3,288 260,288 L172,288 C158.7,288 148,277.3 148,264 Z" />
+        android:fillColor="#1C2540"
+        android:pathData="M216,136 C260.2,136 296,171.8 296,216 C296,260.2 260.2,296 216,296 C171.8,296 136,260.2 136,216 C136,171.8 171.8,136 216,136 Z" />
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M196,184 L252,216 L196,248 Z" />
+        android:fillColor="#7B9BFF"
+        android:fillAlpha="0.28"
+        android:pathData="M216,144 C255.8,144 288,176.2 288,216 C288,255.8 255.8,288 216,288 C176.2,288 144,255.8 144,216 C144,176.2 176.2,144 216,144 Z" />
+    <!-- Geometric N-ribbon -->
+    <path
+        android:fillColor="#F3F6FC"
+        android:pathData="M180,252 L180,180 C180,175 184,171 189,171 L195,171 C198.5,171 201.8,172.8 203.8,175.8 L233,221 L233,180 C233,175 237,171 242,171 L243,171 C248,171 252,175 252,180 L252,252 C252,257 248,261 243,261 L237,261 C233.5,261 230.2,259.2 228.2,256.2 L199,211 L199,252 C199,257 195,261 190,261 L189,261 C184,261 180,257 180,252 Z" />
+    <!-- Ice-cyan prism spark -->
+    <path
+        android:fillColor="#5CE1E6"
+        android:pathData="M258,162 L276,170 L258,178 Z" />
 </vector>

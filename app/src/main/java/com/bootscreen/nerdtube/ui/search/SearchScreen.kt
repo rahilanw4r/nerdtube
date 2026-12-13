@@ -83,7 +83,7 @@ fun SearchScreen(
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (vm.query.isEmpty()) {
                         Text(
-                            "Search HackerTube",
+                            "Search NerdTube",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

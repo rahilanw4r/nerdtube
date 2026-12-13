@@ -11,9 +11,9 @@ import java.net.URLEncoder
 class ApiException(val statusCode: Int, message: String) : IOException(message)
 
 /**
- * Lightweight HTTP client for the public read-only HackerTube / NerdTube catalogue API.
+ * Lightweight HTTP client for the NerdTube online catalogue.
  */
-class NerdTubeApiClient(private val baseUrlProvider: () -> String) {
+class NerdTubeApiClient {
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -72,14 +72,13 @@ class NerdTubeApiClient(private val baseUrlProvider: () -> String) {
         )
     }
 
-    suspend fun relatedVideos(vid: String, limit: Int = 8): List<VideoItem> {
+    suspend fun relatedVideos(vid: String, limit: Int = 10): List<VideoItem> {
         val rows: List<HackerTubeVideoDto> = getJson("/api/related?vid=${encode(vid)}&n=$limit")
         return rows.map { it.toVideoItem() }
     }
 
     private suspend inline fun <reified T> getJson(path: String): T = withContext(Dispatchers.IO) {
-        val base = normalizeBaseUrl(baseUrlProvider())
-        val url = URL("$base$path")
+        val url = URL("$CATALOGUE_ORIGIN$path")
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 10_000
@@ -103,18 +102,10 @@ class NerdTubeApiClient(private val baseUrlProvider: () -> String) {
     private fun encode(value: String): String =
         URLEncoder.encode(value, Charsets.UTF_8.name())
 
-    companion object {
-        private val DEFAULT_CONTENT_TYPES = listOf(
+    private companion object {
+        const val CATALOGUE_ORIGIN = "https://hackertube.org"
+        val DEFAULT_CONTENT_TYPES = listOf(
             "talk", "lecture", "documentary", "course", "tutorial", "explainer", "demo", "interview"
         )
-
-        fun normalizeBaseUrl(raw: String): String {
-            val trimmed = raw.trim().trimEnd('/')
-            return if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-                trimmed
-            } else {
-                "https://$trimmed"
-            }
-        }
     }
 }

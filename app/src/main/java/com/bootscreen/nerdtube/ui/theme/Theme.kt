@@ -15,49 +15,49 @@ import androidx.compose.ui.unit.sp
 import com.bootscreen.nerdtube.data.ThemeMode
 
 private val LightColors = lightColorScheme(
-    primary = YtLightText,
-    onPrimary = YtLightBg,
-    primaryContainer = YtLightSurface,
-    onPrimaryContainer = YtLightText,
-    secondary = YtBlueLight,
+    primary = SapphireLight,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE3E9FF),
+    onPrimaryContainer = Color(0xFF13266B),
+    secondary = DeepCyan,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDCEAFB),
-    onSecondaryContainer = YtBlueLight,
-    background = YtLightBg,
-    onBackground = YtLightText,
-    surface = YtLightBg,
-    onSurface = YtLightText,
-    surfaceVariant = YtLightSurface,
-    onSurfaceVariant = YtLightMuted,
-    outline = YtLightDivider,
-    outlineVariant = YtLightDivider
+    secondaryContainer = Color(0xFFD8F3F8),
+    onSecondaryContainer = Color(0xFF073B4C),
+    background = MistCanvas,
+    onBackground = MistText,
+    surface = MistGlass,
+    onSurface = MistText,
+    surfaceVariant = MistGlassElevated,
+    onSurfaceVariant = MistMuted,
+    outline = MistBorder,
+    outlineVariant = MistBorder
 )
 
 private val DarkColors = darkColorScheme(
-    primary = YtDarkText,
-    onPrimary = YtDarkBg,
-    primaryContainer = YtDarkChip,
-    onPrimaryContainer = YtDarkText,
-    secondary = YtBlueDark,
-    onSecondary = YtDarkBg,
-    secondaryContainer = Color(0xFF1A2C42),
-    onSecondaryContainer = YtBlueDark,
-    background = YtDarkBg,
-    onBackground = YtDarkText,
-    surface = YtDarkBg,
-    onSurface = YtDarkText,
-    surfaceVariant = YtDarkChip,
-    onSurfaceVariant = YtDarkMuted,
-    outline = YtDarkDivider,
-    outlineVariant = YtDarkDivider
+    primary = SapphireDark,
+    onPrimary = Color(0xFF0B1945),
+    primaryContainer = Color(0xFF1F2B4D),
+    onPrimaryContainer = Color(0xFFDDE5FF),
+    secondary = IceCyan,
+    onSecondary = Color(0xFF05292B),
+    secondaryContainer = Color(0xFF122F38),
+    onSecondaryContainer = Color(0xFFB4F3F6),
+    background = ObsidianCanvas,
+    onBackground = ObsidianText,
+    surface = ObsidianGlass,
+    onSurface = ObsidianText,
+    surfaceVariant = ObsidianGlassElevated,
+    onSurfaceVariant = ObsidianMuted,
+    outline = ObsidianBorder,
+    outlineVariant = ObsidianBorder
 )
 
 private val NerdShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(24.dp)
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 private val NerdTypography = Typography().let { base ->
@@ -65,17 +65,18 @@ private val NerdTypography = Typography().let { base ->
         headlineMedium = base.headlineMedium.copy(
             fontWeight = FontWeight.Bold,
             fontSize = 22.sp,
-            letterSpacing = (-0.3).sp
+            letterSpacing = (-0.4).sp
         ),
         headlineSmall = base.headlineSmall.copy(
             fontWeight = FontWeight.SemiBold,
             fontSize = 18.sp,
-            lineHeight = 24.sp
+            lineHeight = 24.sp,
+            letterSpacing = (-0.2).sp
         ),
         titleLarge = base.titleLarge.copy(
             fontWeight = FontWeight.Bold,
             fontSize = 19.sp,
-            letterSpacing = (-0.2).sp
+            letterSpacing = (-0.3).sp
         ),
         titleMedium = base.titleMedium.copy(
             fontWeight = FontWeight.Medium,
@@ -83,7 +84,7 @@ private val NerdTypography = Typography().let { base ->
             lineHeight = 20.sp
         ),
         titleSmall = base.titleSmall.copy(
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
             fontSize = 14.sp,
             lineHeight = 19.sp
         ),
@@ -96,7 +97,7 @@ private val NerdTypography = Typography().let { base ->
             lineHeight = 16.sp
         ),
         labelLarge = base.labelLarge.copy(
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
             fontSize = 13.sp
         ),
         labelMedium = base.labelMedium.copy(

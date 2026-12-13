@@ -26,20 +26,8 @@ class AppPreferences(context: Context) {
         get() = ThemeMode.fromKey(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.storageKey))
         set(value) { prefs.edit { putString(KEY_THEME_MODE, value.storageKey) } }
 
-    var apiBaseUrl: String
-        get() = prefs.getString(KEY_API_BASE_URL, DEFAULT_API_BASE_URL).orEmpty().ifBlank { DEFAULT_API_BASE_URL }
-        set(value) {
-            val cleaned = value.trim().trimEnd('/')
-            prefs.edit {
-                if (cleaned.isEmpty()) remove(KEY_API_BASE_URL)
-                else putString(KEY_API_BASE_URL, cleaned)
-            }
-        }
-
-    companion object {
-        const val DEFAULT_API_BASE_URL = "https://hackertube.org"
-        private const val KEY_MIDDLE_FRAME = "middle_frame_thumbnails"
-        private const val KEY_THEME_MODE = "theme_mode"
-        private const val KEY_API_BASE_URL = "api_base_url"
+    private companion object {
+        const val KEY_MIDDLE_FRAME = "middle_frame_thumbnails"
+        const val KEY_THEME_MODE = "theme_mode"
     }
 }

@@ -135,7 +135,7 @@ fun CompactVideoRow(
             }
             if (video.hnRecommenders > 0) {
                 Text(
-                    text = "${video.hnRecommenders} HN recs",
+                    text = "${video.hnRecommenders} picks",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
@@ -207,7 +207,7 @@ fun VideoThumbnailBox(
 private fun buildMetadataLine(video: VideoItem): String =
     listOfNotNull(
         video.channel.takeIf { it.isNotBlank() },
-        video.hnRecommenders.takeIf { it > 0 }?.let { "$it HN recs" },
+        video.hnRecommenders.takeIf { it > 0 }?.let { "$it picks" },
         video.primaryTopic.takeIf { it.isNotBlank() }
     ).joinToString(" · ")
 

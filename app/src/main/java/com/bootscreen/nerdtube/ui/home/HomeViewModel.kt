@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 
 enum class HomeFeedFilter(val label: String, val sort: String = "", val area: String = "") {
     ALL("All"),
-    POPULAR("Most recommended", sort = "hn"),
+    POPULAR("Popular", sort = "hn"),
     RECENT("Recent", sort = "recent")
 }
 
@@ -127,7 +127,7 @@ class HomeViewModel(private val repository: CatalogueRepository) : ViewModel() {
             } catch (err: Exception) {
                 ensureActive()
                 if (videos.isEmpty()) {
-                    error = err.message ?: "Unable to connect to HackerTube."
+                    error = err.message ?: "Unable to load videos."
                 }
             } finally {
                 loading = false

@@ -2,11 +2,16 @@ package com.bootscreen.nerdtube.ui.detail
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -15,23 +20,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ThumbUp
-import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.ThumbUp
@@ -39,7 +45,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -73,6 +78,7 @@ import com.bootscreen.nerdtube.data.NerdTubeDao
 import com.bootscreen.nerdtube.data.VideoItem
 import com.bootscreen.nerdtube.ui.components.ChannelAvatar
 import com.bootscreen.nerdtube.ui.components.CompactVideoRow
+import com.bootscreen.nerdtube.ui.components.LiquidGlassSurface
 import kotlinx.coroutines.launch
 
 @Composable
@@ -91,9 +97,10 @@ fun DetailScreen(
     var loadError by remember(vid) { mutableStateOf<String?>(null) }
     var reloadKey by remember(vid) { mutableIntStateOf(0) }
     var isLiked by remember(vid) { mutableStateOf(false) }
-    var isWatchLater by remember(vid) { mutableStateOf(false) }
+    var isSaved by remember(vid) { mutableStateOf(false) }
     var descriptionExpanded by remember(vid) { mutableStateOf(false) }
     var showAllComments by remember(vid) { mutableStateOf(false) }
+    var fullscreenView by remember { mutableStateOf<View?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(repository, dao, vid, reloadKey) {
@@ -117,7 +124,7 @@ fun DetailScreen(
             )
             val saved = dao.libraryEntry(vid)
             isLiked = saved?.likedAt != null
-            isWatchLater = saved?.watchLaterAt != null
+            isSaved = saved?.watchLaterAt != null
         } catch (err: Exception) {
             video = null
             loadError = err.message ?: "Unable to load video."
@@ -126,8 +133,32 @@ fun DetailScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        // Pinned full-bleed YouTube player at the top, just like YouTube mobile
+    if (fullscreenView != null) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            AndroidView(
+                factory = { ctx ->
+                    FrameLayout(ctx).apply {
+                        fullscreenView?.let { v ->
+                            (v.parent as? ViewGroup)?.removeView(v)
+                            addView(v, ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            ))
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        return
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+    ) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -135,19 +166,31 @@ fun DetailScreen(
                 .background(Color.Black)
         ) {
             if (vid.matches(Regex("^[A-Za-z0-9_-]{11}$"))) {
-                YouTubeEmbed(vid = vid)
+                YouTubeEmbed(
+                    vid = vid,
+                    onEnterFullscreen = { fullscreenView = it },
+                    onExitFullscreen = { fullscreenView = null },
+                    onOpenExternal = { openExternal(context, "https://www.youtube.com/watch?v=$vid") }
+                )
             }
-            IconButton(
-                onClick = onBack,
+            Surface(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(6.dp)
+                    .padding(10.dp)
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onBack),
+                shape = CircleShape,
+                color = Color(0x99090B10)
             ) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "Back",
-                    tint = Color.White
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
 
@@ -186,8 +229,8 @@ fun DetailScreen(
         ) {
             item {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(item.title, style = MaterialTheme.typography.headlineSmall)
 
@@ -195,7 +238,7 @@ fun DetailScreen(
                         .distinct()
                         .joinToString("–")
                     val subline = listOfNotNull(
-                        "${item.hnRecommenders} HN recommenders".takeIf { item.hnRecommenders > 0 },
+                        "${item.hnRecommenders} picks".takeIf { item.hnRecommenders > 0 },
                         "${item.hnMentions} comments".takeIf { item.hnMentions > 0 },
                         years.takeIf { it.isNotBlank() }
                     ).joinToString(" · ")
@@ -212,8 +255,8 @@ fun DetailScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            ChannelAvatar(item.channel, modifier = Modifier.size(32.dp))
-                            Column {
+                            ChannelAvatar(item.channel, modifier = Modifier.size(34.dp))
+                            Column(Modifier.weight(1f)) {
                                 Text(item.channel, style = MaterialTheme.typography.titleSmall)
                                 if (item.primaryTopic.isNotBlank()) {
                                     Text(
@@ -232,7 +275,7 @@ fun DetailScreen(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        YtActionPill(
+                        GlassActionPill(
                             icon = if (isLiked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
                             label = if (isLiked) "Liked" else "Like",
                             active = isLiked,
@@ -253,13 +296,13 @@ fun DetailScreen(
                                 }
                             }
                         )
-                        YtActionPill(
-                            icon = if (isWatchLater) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
-                            label = if (isWatchLater) "Saved" else "Watch later",
-                            active = isWatchLater,
+                        GlassActionPill(
+                            icon = if (isSaved) Icons.Rounded.CheckCircle else Icons.Outlined.Download,
+                            label = if (isSaved) "Saved" else "Download",
+                            active = isSaved,
                             onClick = {
                                 scope.launch {
-                                    if (isWatchLater) dao.removeWatchLater(item.vid)
+                                    if (isSaved) dao.removeWatchLater(item.vid)
                                     else dao.addWatchLater(
                                         vid = item.vid,
                                         title = item.title,
@@ -270,11 +313,29 @@ fun DetailScreen(
                                         hnMentions = item.hnMentions,
                                         timestamp = System.currentTimeMillis()
                                     )
-                                    isWatchLater = !isWatchLater
+                                    isSaved = !isSaved
                                 }
                             }
                         )
-                        YtActionPill(
+                        GlassActionPill(
+                            icon = Icons.Outlined.Share,
+                            label = "Share",
+                            active = false,
+                            onClick = {
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, item.title)
+                                    putExtra(
+                                        Intent.EXTRA_TEXT,
+                                        "${item.title}\nhttps://www.youtube.com/watch?v=${item.vid}"
+                                    )
+                                }
+                                runCatching {
+                                    context.startActivity(Intent.createChooser(shareIntent, "Share video"))
+                                }
+                            }
+                        )
+                        GlassActionPill(
                             icon = Icons.AutoMirrored.Rounded.OpenInNew,
                             label = "YouTube",
                             active = false,
@@ -285,16 +346,16 @@ fun DetailScreen(
                     }
 
                     if (item.whyHn.isNotBlank() || item.summary.isNotBlank()) {
-                        Surface(
+                        LiquidGlassSurface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(16.dp))
                                 .clickable { descriptionExpanded = !descriptionExpanded },
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant
+                            shape = RoundedCornerShape(16.dp),
+                            alpha = 0.72f
                         ) {
                             Column(
-                                Modifier.padding(12.dp),
+                                Modifier.padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(
@@ -302,10 +363,7 @@ fun DetailScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        if (item.whyHn.isNotBlank()) "Why HN recommends it" else "Description",
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
+                                    Text("About this video", style = MaterialTheme.typography.titleSmall)
                                     Icon(
                                         if (descriptionExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                                         contentDescription = null,
@@ -345,17 +403,17 @@ fun DetailScreen(
 
             if (comments.isNotEmpty()) {
                 item {
-                    Surface(
+                    LiquidGlassSurface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .padding(horizontal = 14.dp, vertical = 4.dp)
+                            .clip(RoundedCornerShape(16.dp))
                             .clickable { showAllComments = !showAllComments },
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant
+                        shape = RoundedCornerShape(16.dp),
+                        alpha = 0.72f
                     ) {
                         Column(
-                            Modifier.padding(12.dp),
+                            Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Row(
@@ -364,13 +422,13 @@ fun DetailScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    "HN Comments · ${comments.size}",
+                                    "Comments · ${comments.size}",
                                     style = MaterialTheme.typography.titleSmall
                                 )
                                 Text(
                                     if (showAllComments) "Hide" else "Show all",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.secondary
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                             if (!showAllComments) {
@@ -380,7 +438,7 @@ fun DetailScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    ChannelAvatar(top.author.ifBlank { "H" }, modifier = Modifier.size(24.dp))
+                                    ChannelAvatar(top.author.ifBlank { "C" }, modifier = Modifier.size(24.dp))
                                     Text(
                                         text = body,
                                         style = MaterialTheme.typography.bodySmall,
@@ -403,13 +461,13 @@ fun DetailScreen(
             if (similarVideos.isNotEmpty()) {
                 item {
                     HorizontalDivider(
-                        modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+                        modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
                         thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.outline
                     )
                     Text(
                         "Up next",
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                         style = MaterialTheme.typography.titleSmall
                     )
                 }
@@ -422,7 +480,7 @@ fun DetailScreen(
 }
 
 @Composable
-private fun YtActionPill(
+private fun GlassActionPill(
     icon: ImageVector,
     label: String,
     active: Boolean,
@@ -433,7 +491,11 @@ private fun YtActionPill(
             .clip(RoundedCornerShape(50))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(50),
-        color = if (active) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.surfaceVariant
+        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
+        border = androidx.compose.foundation.BorderStroke(
+            0.75.dp,
+            if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+        )
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -443,13 +505,13 @@ private fun YtActionPill(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(17.dp),
-                tint = if (active) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground
+                modifier = Modifier.size(16.dp),
+                tint = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (active) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground
+                color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground
             )
         }
     }
@@ -457,11 +519,11 @@ private fun YtActionPill(
 
 @Composable
 private fun CommentRow(comment: MentionItem, onOpen: () -> Unit) {
-    val authorName = comment.author.ifBlank { "hn_user" }
+    val authorName = comment.author.ifBlank { "member" }
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(
@@ -485,7 +547,7 @@ private fun CommentRow(comment: MentionItem, onOpen: () -> Unit) {
                 modifier = Modifier.padding(start = 24.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
             ) {
-                Text("Open on HN", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                Text("View thread", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
         }
     }
@@ -505,47 +567,92 @@ private fun openExternal(context: android.content.Context, url: String) {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun YouTubeEmbed(vid: String) {
+private fun YouTubeEmbed(
+    vid: String,
+    onEnterFullscreen: (View) -> Unit,
+    onExitFullscreen: () -> Unit,
+    onOpenExternal: () -> Unit
+) {
     val context = LocalContext.current
+    var embedFailed by remember(vid) { mutableStateOf(false) }
+    var customViewCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
+
     val webView = remember(vid) {
         WebView(context).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
             settings.javaScriptEnabled = true
-            settings.safeBrowsingEnabled = true
             settings.domStorageEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.loadsImagesAutomatically = true
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            webChromeClient = WebChromeClient()
-            android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                    if (view != null) {
+                        customViewCallback = callback
+                        onEnterFullscreen(view)
+                    }
+                }
+
+                override fun onHideCustomView() {
+                    customViewCallback?.onCustomViewHidden()
+                    customViewCallback = null
+                    onExitFullscreen()
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     val target = request?.url?.toString().orEmpty()
-                    return !target.startsWith("https://www.youtube-nocookie.com/") &&
-                        !target.startsWith("https://www.youtube.com/")
+                    if (target.startsWith("https://www.youtube.com/watch") || target.startsWith("https://youtu.be/")) {
+                        onOpenExternal()
+                        return true
+                    }
+                    return false
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?
+                ) {
+                    if (request?.isForMainFrame == true) {
+                        embedFailed = true
+                    }
                 }
             }
-            val html = """
-                <!doctype html><html><head>
-                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-                <style>html,body{margin:0;padding:0;background:#000;width:100%;height:100%;overflow:hidden}
-                iframe{border:0;width:100%;height:100%}</style></head><body>
-                <iframe src="https://www.youtube-nocookie.com/embed/$vid?playsinline=1&rel=0&enablejsapi=1&origin=https%3A%2F%2Fcom.bootscreen.nerdtube&widget_referrer=https%3A%2F%2Fcom.bootscreen.nerdtube%2F"
-                title="YouTube video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
-                </body></html>
-            """.trimIndent()
-            loadDataWithBaseURL("https://com.bootscreen.nerdtube/", html, "text/html", "UTF-8", null)
+            val embedUrl = "https://www.youtube.com/embed/$vid?playsinline=1&rel=0&modestbranding=1"
+            loadUrl(embedUrl, mapOf("Referer" to "https://www.youtube.com/"))
         }
     }
+
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { webView.onPause() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { webView.onResume() }
-    AndroidView(
-        factory = { webView },
-        modifier = Modifier.fillMaxSize()
-    )
+
+    Box(Modifier.fillMaxSize()) {
+        AndroidView(
+            factory = { webView },
+            modifier = Modifier.fillMaxSize()
+        )
+        if (embedFailed) {
+            Box(
+                Modifier.fillMaxSize().background(Color(0xCC090B10)),
+                contentAlignment = Alignment.Center
+            ) {
+                Button(onClick = onOpenExternal, shape = RoundedCornerShape(50)) {
+                    Text("Watch in YouTube")
+                }
+            }
+        }
+    }
+
     DisposableEffect(webView) {
-        onDispose { webView.onPause(); webView.destroy() }
+        onDispose {
+            customViewCallback?.onCustomViewHidden()
+            webView.onPause()
+            webView.destroy()
+        }
     }
 }

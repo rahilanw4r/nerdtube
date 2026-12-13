@@ -2,10 +2,10 @@
 <resources>
     <style name="Theme.NerdTube" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#FF0000</item>
+        <item name="android:colorAccent">#7B9BFF</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:windowBackground">#0F0F0F</item>
+        <item name="android:windowBackground">#090B10</item>
     </style>
 </resources>
