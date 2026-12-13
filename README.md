@@ -1,34 +1,44 @@
 # NerdTube
 
-NerdTube is an offline-first Android video discovery app for long-form videos recommended in Hacker News discussions. It is designed for talks, lectures, tutorials, documentaries and other substantial videos—not short-form feeds.
+NerdTube is a privacy-oriented video discovery and learning app for long-form videos recommended in Hacker News discussions. No Shorts, no brainrot, no AI slop.
 
-The app is independent and unofficial. Its catalogue is based on the public HackerTube export by Andrej Karpathy and the open-index Hacker News dataset.
+The product architecture is online-first: the public video catalogue, search, categories and recommendations are served by the NerdTube API. YouTube remains the video playback provider. No user account is required.
 
-## Current functionality
+## Product principles
 
-- Home shelves for highly recommended videos, hidden gems and frequently discussed videos.
-- On-device recommendations based on videos you like, save or watch.
-- Browse by content type and topic, with sorting and paginated results.
-- Full-text search using SQLite FTS5 across video metadata and recommendation discussions.
-- Video detail pages with official YouTube privacy-enhanced embeds, metadata and attributed Hacker News recommendation comments.
-- Related-video suggestions generated from the dataset's precomputed embedding vectors.
-- Local Watch later, Liked and History lists.
-- Light and dark appearance following the Android system setting.
-- First-launch dataset import into Room; the catalogue is available offline after import.
+- No registration, sign-in or cloud profile.
+- Catalogue browsing, search and recommendations are online.
+- Likes, Watch later, watch history and preferences stay on the device.
+- No personal library data is sent to the catalogue API.
+- No advertising SDK, analytics SDK or tracking-based recommendation system.
+- Video playback uses the official YouTube privacy-enhanced embed. NerdTube does not download, proxy, or re-host video media.
 
-## Privacy and network use
+## Repository status
 
-- No NerdTube account, developer backend, cloud sync, ads SDK or analytics SDK.
-- Likes, Watch later and viewing history are stored in the app's local database.
-- Android automatic app-data backup is disabled.
-- Internet access is used for YouTube thumbnails and official YouTube embedded playback. Google/YouTube may receive technical and playback data under their own policies.
-- NerdTube does not download, cache, proxy or re-host video media and does not scrape YouTube.
+The self-hosted, read-only catalogue API and dataset importer are in `backend/`. The Android client migration is a separate in-progress step: the current Android build still uses the previous local Room catalogue and first-launch import. The bundled dataset must not be removed until the Android API client, screens, and end-to-end tests have replaced that path.
 
-## Data limitations
+### Backend API
 
-The bundled HackerTube export does not provide reliable video duration, upload date, view count, like count or current YouTube availability. NerdTube does not invent these values. Some videos may not play because their owners disable embedding or because YouTube applies age, region or account restrictions; use the external YouTube fallback when available.
+See [backend/README.md](backend/README.md) for local Docker deployment, dataset import, endpoints, and privacy/operations guidance.
 
-The app's text search is ranked full-text search, not live semantic natural-language search. Related-video suggestions use precomputed dataset embeddings and do not run a query-embedding model on the device.
+The API serves:
+- Home shelves
+- Browse with type/topic filters and pagination
+- Full-text search across video metadata and Hacker News recommendation discussions
+- Video details and attributed recommendation comments
+- Dataset-based related videos
+
+It has no endpoints for user accounts, likes, Watch later, watch history, or other personal data.
+
+## Android application
+
+- Package ID: `com.bootscreen.nerdtube`
+- Application name: NerdTube
+- Minimum Android: 8.0 (API 26)
+- Compile/target SDK: 36
+- Kotlin, Jetpack Compose, Material 3, Room for private on-device data
+
+The current client includes Home, Browse, Search, video details, official YouTube embeds, related videos, and a local personal Library. Until the online-client migration is complete, catalogue metadata is still imported into Room on first launch.
 
 ## Build
 
@@ -40,19 +50,17 @@ Requirements: JDK 17 and Android SDK 36.
 ./gradlew test
 ```
 
-### Running locally
+The pinned HackerTube export is currently retained in `app/src/main/assets/hackertube-data.zip` to keep the existing Android client buildable during migration. It is not intended to remain inside the final online-first Android package.
 
-The verified HackerTube archive is committed at `app/src/main/assets/hackertube-data.zip` and packaged inside the APK and AAB. GitHub Actions verifies its SHA-256 checksum, ZIP integrity and required entries before every build; it fails if the committed asset is missing or modified. The build generates `app/src/main/assets/similar_videos.jsonl` from the archive and packages that index too. CI verifies both assets inside the debug APK, minified release APK and release AAB.
+## Dataset and attribution
 
-For a local build, check out the repository with the committed dataset asset, install Python with NumPy 2.2.6, and generate the similarity index with `python scripts/build_similarity.py app/src/main/assets/hackertube-data.zip app/src/main/assets/similar_videos.jsonl` before running Gradle.
-
-The GitHub Actions workflow downloads the pinned HackerTube archive, verifies its SHA-256 checksum, generates the local nearest-neighbour index and builds debug APK, release APK and AAB artifacts. Release outputs are unsigned unless a signing configuration is added.
-
-## Attribution and licensing
+The catalogue source is the public HackerTube export by Andrej Karpathy, based on the open-index Hacker News dataset.
 
 - HackerTube: https://hackertube.org
 - Source dataset: https://huggingface.co/datasets/open-index/hacker-news
-- HackerTube export: Open Data Commons Attribution License (ODC-By) v1.0.
-- Hacker News comments remain the work of their respective authors and are shown with attribution and links to the original discussion.
+- Export licence: Open Data Commons Attribution License (ODC-By) v1.0.
+- Hacker News comments remain the work of their respective authors and are shown with attribution and links to original discussions.
 
-NerdTube is not affiliated with HackerTube, Andrej Karpathy, Hacker News, Y Combinator, YouTube or Google.
+The export does not provide reliable video duration, upload date, views, likes or current YouTube availability. NerdTube must not fabricate those values.
+
+NerdTube is independent and is not affiliated with HackerTube, Andrej Karpathy, Hacker News, Y Combinator, YouTube or Google.
