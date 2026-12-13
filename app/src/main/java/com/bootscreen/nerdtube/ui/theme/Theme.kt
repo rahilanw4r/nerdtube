@@ -1,69 +1,112 @@
 package com.bootscreen.nerdtube.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.bootscreen.nerdtube.data.ThemeMode
 
 private val LightColors = lightColorScheme(
-    primary = Accent,
+    primary = EmberLight,
     onPrimary = Color.White,
-    primaryContainer = AccentSoft,
-    onPrimaryContainer = Color(0xFF19346F),
-    secondary = Color(0xFF168C91),
+    primaryContainer = EmberContainerLight,
+    onPrimaryContainer = OnEmberContainerLight,
+    secondary = TealLight,
     onSecondary = Color.White,
-    background = Paper,
-    onBackground = Ink,
-    surface = Color(0xFFF9FBFF),
-    onSurface = Ink,
-    surfaceVariant = Color(0xFFE9EEF7),
-    onSurfaceVariant = Muted,
-    outline = Color(0xFFD5DDEC)
+    secondaryContainer = Color(0xFFD9F3F0),
+    onSecondaryContainer = Color(0xFF073B37),
+    background = WarmPaper,
+    onBackground = DeepInk,
+    surface = WarmSurface,
+    onSurface = DeepInk,
+    surfaceVariant = WarmSurfaceVariant,
+    onSurfaceVariant = SlateMuted,
+    outline = WarmOutline,
+    outlineVariant = Color(0xFFE7E2D6)
 )
 
 private val DarkColors = darkColorScheme(
-    primary = DarkAccent,
-    onPrimary = Color(0xFF14244B),
-    primaryContainer = Color(0xFF23365F),
-    onPrimaryContainer = Color(0xFFDCE6FF),
-    secondary = Color(0xFF75D4D0),
-    onSecondary = Color(0xFF062F31),
-    background = DarkBackground,
-    onBackground = DarkInk,
-    surface = Color(0xFF121B2D),
-    onSurface = DarkInk,
-    surfaceVariant = Color(0xFF1D2940),
-    onSurfaceVariant = Color(0xFFA8B5CE),
-    outline = Color(0xFF35435C)
+    primary = EmberDark,
+    onPrimary = Color(0xFF2B0E00),
+    primaryContainer = EmberContainerDark,
+    onPrimaryContainer = OnEmberContainerDark,
+    secondary = TealDark,
+    onSecondary = Color(0xFF042B28),
+    secondaryContainer = Color(0xFF133333),
+    onSecondaryContainer = Color(0xFFB3F3EC),
+    background = ObsidianBg,
+    onBackground = CrispInk,
+    surface = ObsidianSurface,
+    onSurface = CrispInk,
+    surfaceVariant = ObsidianSurfaceElevated,
+    onSurfaceVariant = ObsidianMuted,
+    outline = ObsidianOutline,
+    outlineVariant = Color(0xFF1E2636)
 )
 
 private val NerdShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(26.dp),
-    extraLarge = RoundedCornerShape(32.dp)
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 private val NerdTypography = Typography().let { base ->
     base.copy(
-        headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp),
-        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp),
-        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-        titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+        headlineLarge = base.headlineLarge.copy(
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-1.1).sp,
+            lineHeight = 36.sp
+        ),
+        headlineMedium = base.headlineMedium.copy(
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.6).sp
+        ),
+        headlineSmall = base.headlineSmall.copy(
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.3).sp
+        ),
+        titleLarge = base.titleLarge.copy(
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.2).sp
+        ),
+        titleMedium = base.titleMedium.copy(
+            fontWeight = FontWeight.SemiBold,
+            lineHeight = 22.sp
+        ),
+        titleSmall = base.titleSmall.copy(
+            fontWeight = FontWeight.SemiBold
+        ),
+        labelMedium = base.labelMedium.copy(
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.3.sp
+        ),
+        labelSmall = base.labelSmall.copy(
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.5.sp
+        )
     )
 }
 
 @Composable
-fun NerdTubeTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun NerdTubeTheme(
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    content: @Composable () -> Unit
+) {
+    val darkTheme = when (themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+    }
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = NerdTypography,

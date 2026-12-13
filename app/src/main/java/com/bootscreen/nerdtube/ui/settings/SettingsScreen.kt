@@ -1,20 +1,24 @@
 package com.bootscreen.nerdtube.ui.settings
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,11 +30,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.bootscreen.nerdtube.BuildConfig
 import com.bootscreen.nerdtube.data.DatasetStateEntity
 import com.bootscreen.nerdtube.data.NerdTubeDao
+import com.bootscreen.nerdtube.data.ThemeMode
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -39,7 +46,9 @@ import java.util.Date
 fun SettingsScreen(
     dao: NerdTubeDao,
     middleFrameThumbnails: Boolean,
-    onMiddleFrameThumbnailsChange: (Boolean) -> Unit
+    onMiddleFrameThumbnailsChange: (Boolean) -> Unit,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit
 ) {
     var dataset by remember { mutableStateOf<DatasetStateEntity?>(null) }
     var historyCount by remember { mutableIntStateOf(0) }
@@ -74,85 +83,165 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Settings", style = MaterialTheme.typography.headlineMedium)
-                Text("NerdTube keeps your library and catalogue on this device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Text(
+                "NerdTube keeps your library and catalogue on this device.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         item {
-            Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f)),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Appearance", style = MaterialTheme.typography.titleMedium)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("Show a frame from the video")
-                            Text(
-                                "Use a still from the middle of each video instead of the uploader's thumbnail. Some videos may not have one.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+            SettingsCard(title = "Appearance") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Theme", style = MaterialTheme.typography.bodyMedium)
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            ThemeMode.entries.forEach { mode ->
+                                val selected = themeMode == mode
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { onThemeModeChange(mode) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant,
+                                    shadowElevation = if (selected) 2.dp else 0.dp
+                                ) {
+                                    Box(
+                                        Modifier.padding(vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            mode.label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
                         }
-                        Switch(checked = middleFrameThumbnails, onCheckedChange = onMiddleFrameThumbnailsChange)
                     }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Show a frame from the video", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "Use a still from the middle of each video instead of the uploader's thumbnail. Some videos may not have one.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(checked = middleFrameThumbnails, onCheckedChange = onMiddleFrameThumbnailsChange)
                 }
             }
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Your data", style = MaterialTheme.typography.titleMedium)
-                    Text("Likes, Watch later and watch history are stored locally. No account or cloud sync is used.")
-                    HorizontalDivider()
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Watch history")
-                        Text(historyCount.toString(), style = MaterialTheme.typography.titleSmall)
-                    }
-                    OutlinedButton(onClick = { showClearDialog = true }, enabled = historyCount > 0) {
-                        Text("Clear watch history")
-                    }
-                    if (cleared) Text("Watch history cleared.", color = MaterialTheme.colorScheme.primary)
+            SettingsCard(title = "Your data") {
+                Text(
+                    "Likes, Watch later and watch history are stored locally. No account or cloud sync is used.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Watch history", style = MaterialTheme.typography.bodyMedium)
+                    Text(historyCount.toString(), style = MaterialTheme.typography.titleSmall)
+                }
+                OutlinedButton(
+                    onClick = { showClearDialog = true },
+                    enabled = historyCount > 0,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                ) {
+                    Text("Clear watch history")
+                }
+                if (cleared) {
+                    Text("Watch history cleared.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Catalogue", style = MaterialTheme.typography.titleMedium)
-                    val current = dataset
-                    if (current == null) {
-                        Text("Dataset information is not available yet.")
-                    } else {
-                        StatLine("Videos", current.videoCount.toString())
-                        StatLine("Hacker News mentions", current.mentionCount.toString())
-                        StatLine("Related-video links", current.relatedCount.toString())
-                        StatLine("Export date", current.exportDate)
-                        StatLine("Imported", DateFormat.getDateTimeInstance().format(Date(current.importedAtEpochMillis)))
-                    }
+            SettingsCard(title = "Catalogue") {
+                val current = dataset
+                if (current == null) {
+                    Text("Dataset information is not available yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    StatLine("Videos", current.videoCount.toString())
+                    StatLine("Hacker News mentions", current.mentionCount.toString())
+                    StatLine("Related-video links", current.relatedCount.toString())
+                    StatLine("Export date", current.exportDate)
+                    StatLine("Imported", DateFormat.getDateTimeInstance().format(Date(current.importedAtEpochMillis)))
                 }
             }
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("About NerdTube", style = MaterialTheme.typography.titleMedium)
-                    Text("A video discovery app for curious minds. Video recommendations are derived from the HackerTube dataset and Hacker News discussions.")
-                    Text("Dataset: HackerTube and open-index/hacker-news. Licensed under ODC-By 1.0. Hacker News comments remain the work of their authors.")
-                    Text("NerdTube is independent and is not affiliated with HackerTube, Hacker News, Y Combinator, YouTube or Google.")
-                    Text("Playback is provided by YouTube's official privacy-enhanced embed. NerdTube does not download or re-host videos.")
-                }
+            SettingsCard(title = "About NerdTube") {
+                Text(
+                    "A video discovery app for curious minds. Video recommendations are derived from the HackerTube dataset and Hacker News discussions.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    "Dataset: HackerTube and open-index/hacker-news. Licensed under ODC-By 1.0. Hacker News comments remain the work of their authors.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "NerdTube is independent and is not affiliated with HackerTube, Hacker News, Y Combinator, YouTube or Google.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "Playback is provided by YouTube's official privacy-enhanced embed. NerdTube does not download or re-host videos.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
         item {
-            Text("NerdTube ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "NerdTube ${BuildConfig.VERSION_NAME}",
+                modifier = Modifier.padding(horizontal = 4.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsCard(
+    title: String,
+    content: @Composable () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            content()
         }
     }
 }
@@ -160,7 +249,7 @@ fun SettingsScreen(
 @Composable
 private fun StatLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.titleSmall)
     }
 }
