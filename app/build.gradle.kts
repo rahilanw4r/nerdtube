@@ -14,7 +14,6 @@ android {
         targetSdk = 36
         versionCode = 8
         versionName = "0.8.0"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
         release {
@@ -52,11 +51,4 @@ dependencies {
     implementation("androidx.sqlite:sqlite-bundled:2.5.2")
     ksp("androidx.room:room-compiler:2.8.3")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
-    androidTestImplementation(platform("androidx.compose:compose-bom:2025.10.00"))
-    androidTestImplementation("androidx.test.ext:junit:1.3.0")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
-    debugImplementation("androidx.compose.ui:ui-tooling")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
