@@ -2,7 +2,7 @@
 
 ## Milestone 1 — project skeleton
 - Kotlin DSL with Kotlin 2.2.20 and the Compose compiler plugin.
-- Android Gradle Plugin 8.13.0, Gradle 8.13 and JDK 17.
+- Android Gradle Plugin 8.13.0, Gradle 8.14.9 (CI wrapper setup) and JDK 17.
 - Navigation Compose typed routes backed by Kotlin serialization.
 - Use a restrained evergreen accent over neutral light and dark surfaces.
 
@@ -10,7 +10,7 @@
 - Schema source: the official DATA.md inside the export dated 2026-10-31.
 - Room stores documented video fields, recommendation mentions, co-recommendation edges, taxonomy and import metadata.
 - The importer reads the ZIP from app assets and writes records in one Room transaction, with mentions and related edges inserted in batches of 500.
-- CI downloads the pinned official archive, verifies its SHA-256 and packages it into the APK. The binary archive is not committed as a Git blob.
+- The pinned official archive is committed at `app/src/main/assets/hackertube-data.zip`; CI verifies its SHA-256, ZIP integrity and required entries, then verifies it is packaged unchanged in the APK and AAB.
 - The embeddings matrix is retained for similarity generation; query-time natural-language semantic search is not claimed because the app has no query encoder.
 - The dataset does not contain YouTube duration, publication date, view/like counts or current availability. The app must not fabricate those fields.
 - Dataset attribution: HackerTube and open-index/hacker-news; ODC-By 1.0. HN comment authors retain authorship of their comments.
@@ -75,10 +75,12 @@
 - The AAB is a packaging validation artifact, not a Play-uploadable signed release. Configure protected signing credentials and verify the signed AAB before any store submission.
 
 ## Milestone 13 — reliability and structure
-- The catalogue import now runs in a process-wide runner, so rotating the screen no longer cancels it. Progress and failures are shown in-app (`ImportGate`) with a retry button, instead of being logged and hidden.
-- The splash is held only while the app decides whether an import is needed.
+
+> Historical decisions above are superseded where they conflict with the current repository configuration or dataset packaging details.
+- The catalogue import runs in a process-wide runner, so rotating the screen no longer cancels it. Progress and failures are shown in-app (`ImportGate`) with a retry button; failures are also logged for diagnostics.
+- The splash is held only while the app checks whether an import is needed; longer import progress is displayed in-app.
 - Screens no longer contain SQL. `CatalogueRepository` is the read entry point; Home, Browse and Search have ViewModels. Search SQL lives in `SearchSql` and is unit tested. Library, Settings and Detail still read the DAO directly.
 - Browse no longer duplicates Search: Browse is filters and sorting only, Search is text search.
 - Topic chips are the 40 most common topics, not the first 30 alphabetically. Paged queries sort by `vid` last so pages cannot repeat rows.
 - Added a thumbnail style setting (uploader thumbnail or a frame from the middle of the video).
-- Room annotation processing moved from kapt to KSP. The Gradle wrapper JAR is committed and the standard wrapper scripts replace the bootstrap script.
+- Room annotation processing uses KSP. The Gradle wrapper JAR is committed and the standard wrapper scripts replace the bootstrap script.
