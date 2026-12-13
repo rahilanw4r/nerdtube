@@ -268,7 +268,7 @@ fun SettingsScreen(
                 } else {
                     StatLine("Videos", current.videoCount.toString())
                     StatLine("Hacker News mentions", current.mentionCount.toString())
-                    StatLine("API version", current.apiVersion)
+                    StatLine("Recommenders", current.recommendersCount.toString())
                 }
             }
         }

@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.bootscreen.nerdtube.data.CatalogueRepository
+import com.bootscreen.nerdtube.data.TopicCount
 import com.bootscreen.nerdtube.data.VideoItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -17,13 +18,13 @@ import kotlinx.coroutines.launch
 class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel() {
     var types by mutableStateOf<List<String>>(emptyList())
         private set
-    var topics by mutableStateOf<List<String>>(emptyList())
+    var topics by mutableStateOf<List<TopicCount>>(emptyList())
         private set
     var type by mutableStateOf("")
         private set
-    var topic by mutableStateOf("")
+    var topicId by mutableStateOf("")
         private set
-    var sort by mutableStateOf("recommended")
+    var sort by mutableStateOf("")
         private set
     var videos by mutableStateOf<List<VideoItem>>(emptyList())
         private set
@@ -47,7 +48,7 @@ class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel()
         viewModelScope.launch {
             runCatching { repository.categories() }.onSuccess { categories ->
                 types = categories.contentTypes
-                topics = categories.topics.take(40).map { it.name }
+                topics = categories.topics
             }
         }
     }
@@ -57,8 +58,8 @@ class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel()
         reload()
     }
 
-    fun selectTopic(value: String) {
-        topic = if (topic == value) "" else value
+    fun selectTopic(id: String) {
+        topicId = if (topicId == id) "" else id
         reload()
     }
 
@@ -69,8 +70,8 @@ class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel()
 
     fun clearFilters() {
         type = ""
-        topic = ""
-        sort = "recommended"
+        topicId = ""
+        sort = ""
         reload()
     }
 
@@ -85,7 +86,7 @@ class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel()
         val offset = videos.size
         job = viewModelScope.launch {
             try {
-                val page = repository.browse(type, topic, sort, PAGE_SIZE, offset)
+                val page = repository.browse(type, topicId, sort, PAGE_SIZE, offset)
                 ensureActive()
                 videos = (videos + page.items).distinctBy { it.vid }
                 hasMore = page.hasMore
@@ -107,7 +108,7 @@ class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel()
             loadingMore = false
             error = null
             try {
-                val page = repository.browse(type, topic, sort, PAGE_SIZE, 0)
+                val page = repository.browse(type, topicId, sort, PAGE_SIZE, 0)
                 ensureActive()
                 videos = page.items
                 hasMore = page.hasMore

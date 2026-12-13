@@ -37,9 +37,7 @@ class AppPreferences(context: Context) {
         }
 
     companion object {
-        // Default points to host loopback for Android emulator / local Docker testing;
-        // users can configure any HTTPS NerdTube API URL in Settings.
-        const val DEFAULT_API_BASE_URL = "http://10.0.2.2:8000"
+        const val DEFAULT_API_BASE_URL = "https://hackertube.org"
         private const val KEY_MIDDLE_FRAME = "middle_frame_thumbnails"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_API_BASE_URL = "api_base_url"

@@ -1,18 +1,21 @@
 package com.bootscreen.nerdtube.data
 
-/** Single online entry point for reading the NerdTube public catalogue API. */
-class CatalogueRepository(private val api: NerdTubeApiClient) {
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
-    suspend fun health(): HealthResponse = api.health()
+/** Single online entry point for reading the HackerTube / NerdTube catalogue API. */
+class CatalogueRepository(private val api: NerdTubeApiClient) {
 
     suspend fun meta(): CatalogueMetaResponse = api.meta()
 
-    suspend fun homeShelves(): HomeShelves {
-        val response = api.home(limit = 12)
-        return HomeShelves(
-            picks = response.picks,
-            hidden = response.hiddenGems,
-            discussed = response.mostDiscussed
+    suspend fun homeShelves(): HomeShelves = coroutineScope {
+        val picks = async { api.list(sort = "", limit = 12, offset = 0).items }
+        val mostRecommended = async { api.list(sort = "hn", limit = 10, offset = 0).items }
+        val recent = async { api.list(sort = "recent", limit = 10, offset = 0).items }
+        HomeShelves(
+            picks = picks.await(),
+            mostRecommended = mostRecommended.await(),
+            recent = recent.await()
         )
     }
 
@@ -20,20 +23,20 @@ class CatalogueRepository(private val api: NerdTubeApiClient) {
 
     suspend fun browse(
         type: String,
-        topic: String,
+        area: String,
         sort: String,
         limit: Int,
         offset: Int
-    ): VideoPageResponse = api.browse(type = type, topic = topic, sort = sort, limit = limit, offset = offset)
+    ): VideoPageResponse = api.list(type = type, area = area, sort = sort, limit = limit, offset = offset)
 
-    suspend fun search(query: String, limit: Int = 30, offset: Int = 0): List<VideoItem> {
+    suspend fun search(query: String): List<VideoItem> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()
-        return api.search(trimmed, limit = limit, offset = offset).items
+        return api.search(trimmed)
     }
 
     suspend fun videoDetail(vid: String): VideoDetailResponse = api.videoDetail(vid)
 
     suspend fun relatedVideos(vid: String, limit: Int = 8): List<VideoItem> =
-        api.relatedVideos(vid, limit = limit).items
+        api.relatedVideos(vid, limit = limit)
 }

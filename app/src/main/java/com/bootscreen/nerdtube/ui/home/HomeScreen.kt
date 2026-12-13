@@ -146,23 +146,23 @@ fun HomeScreen(
             }
         }
 
-        if (shelves.hidden.isNotEmpty()) {
+        if (shelves.mostRecommended.isNotEmpty()) {
             item {
                 ShelfSection(
-                    title = "Hidden gems",
-                    subtitle = "Worth exploring, with a smaller recommendation footprint.",
-                    videos = shelves.hidden,
+                    title = "Most recommended",
+                    subtitle = "Videos recommended by the most Hacker News commenters.",
+                    videos = shelves.mostRecommended,
                     onVideoClick = onVideoClick
                 )
             }
         }
 
-        if (shelves.discussed.isNotEmpty()) {
+        if (shelves.recent.isNotEmpty()) {
             item {
                 ShelfSection(
-                    title = "Often discussed",
-                    subtitle = "Videos appearing in the most Hacker News conversations.",
-                    videos = shelves.discussed,
+                    title = "Recently recommended",
+                    subtitle = "Videos appearing in recent Hacker News conversations.",
+                    videos = shelves.recent,
                     onVideoClick = onVideoClick
                 )
             }

@@ -48,10 +48,11 @@ import com.bootscreen.nerdtube.data.CatalogueRepository
 import com.bootscreen.nerdtube.ui.components.VideoRow
 
 private val SORT_OPTIONS = listOf(
-    "recommended" to "Recommended",
-    "discussed" to "Most discussed",
-    "recommenders" to "Most recommenders",
-    "recent" to "Recent HN activity"
+    "" to "Recommended",
+    "hn" to "Most recommended",
+    "recent" to "Recent HN activity",
+    "views" to "Most viewed",
+    "date" to "Upload date"
 )
 
 @Composable
@@ -59,7 +60,7 @@ fun BrowseScreen(repository: CatalogueRepository, onVideoClick: (String) -> Unit
     val vm: BrowseViewModel = viewModel(factory = BrowseViewModel.factory(repository))
     var sortMenu by remember { mutableStateOf(false) }
     val sortLabel = SORT_OPTIONS.firstOrNull { it.first == vm.sort }?.second ?: "Recommended"
-    val hasActiveFilters = vm.type.isNotEmpty() || vm.topic.isNotEmpty() || vm.sort != "recommended"
+    val hasActiveFilters = vm.type.isNotEmpty() || vm.topicId.isNotEmpty() || vm.sort.isNotEmpty()
 
     val chipColors = FilterChipDefaults.filterChipColors(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -133,18 +134,18 @@ fun BrowseScreen(repository: CatalogueRepository, onVideoClick: (String) -> Unit
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     FilterChip(
-                        selected = vm.topic.isEmpty(),
+                        selected = vm.topicId.isEmpty(),
                         onClick = { vm.selectTopic("") },
                         label = { Text("All topics") },
                         shape = RoundedCornerShape(12.dp),
                         colors = chipColors,
                         border = chipBorder
                     )
-                    vm.topics.forEach { value ->
+                    vm.topics.forEach { topic ->
                         FilterChip(
-                            selected = vm.topic == value,
-                            onClick = { vm.selectTopic(value) },
-                            label = { Text(value) },
+                            selected = vm.topicId == topic.id,
+                            onClick = { vm.selectTopic(topic.id) },
+                            label = { Text(topic.name) },
                             shape = RoundedCornerShape(12.dp),
                             colors = chipColors,
                             border = chipBorder

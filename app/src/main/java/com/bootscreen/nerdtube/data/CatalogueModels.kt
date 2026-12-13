@@ -3,17 +3,95 @@ package com.bootscreen.nerdtube.data
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-@Serializable
 data class VideoQuote(
     val text: String? = null,
-    @SerialName("hn_comment_id") val hnCommentId: Long? = null,
+    val hnCommentId: Long? = null,
+    val year: String? = null
+)
+
+data class VideoItem(
+    val vid: String,
+    val url: String = "",
+    val title: String = "",
+    val channel: String = "",
+    val summary: String = "",
+    val whyHn: String = "",
+    val contentType: String = "",
+    val level: String = "",
+    val shelfLife: String = "",
+    val primaryTopic: String = "",
+    val tags: List<String> = emptyList(),
+    val quote: VideoQuote? = null,
+    val hnMentions: Int = 0,
+    val hnRecommenders: Int = 0,
+    val hnFirstYear: Int? = null,
+    val hnLastYear: Int? = null,
+    val score: Double = 0.0
+)
+
+data class MentionItem(
+    val hnCommentId: Long = 0L,
+    val hnUrl: String = "",
+    val author: String = "",
+    val month: String = "",
+    val storyTitle: String = "",
+    val stance: String = "",
+    val why: String = "",
+    val quote: String = "",
+    val text: String = ""
+)
+
+data class TopicCount(
+    val id: String,
+    val name: String,
+    val videoCount: Int = 0
+)
+
+data class CategoriesResponse(
+    val contentTypes: List<String> = emptyList(),
+    val topics: List<TopicCount> = emptyList()
+)
+
+data class VideoPageResponse(
+    val items: List<VideoItem> = emptyList(),
+    val hasMore: Boolean = false
+)
+
+data class VideoDetailResponse(
+    val video: VideoItem,
+    val mentions: List<MentionItem> = emptyList()
+)
+
+data class CatalogueMetaResponse(
+    val videoCount: Int = 0,
+    val mentionCount: Int = 0,
+    val recommendersCount: Int = 0
+)
+
+data class HomeShelves(
+    val picks: List<VideoItem> = emptyList(),
+    val mostRecommended: List<VideoItem> = emptyList(),
+    val recent: List<VideoItem> = emptyList()
+)
+
+@Serializable
+internal data class HackerTubeQuoteDto(
+    val text: String? = null,
+    val id: Long? = null,
     val year: String? = null
 )
 
 @Serializable
-data class VideoItem(
+internal data class HackerTubeHnDto(
+    val mentions: Int = 0,
+    val recommenders: Int = 0,
+    val first: String? = null,
+    val last: String? = null
+)
+
+@Serializable
+internal data class HackerTubeVideoDto(
     val vid: String,
-    val url: String = "",
     val title: String = "",
     val channel: String = "",
     val summary: String = "",
@@ -23,83 +101,77 @@ data class VideoItem(
     @SerialName("shelf_life") val shelfLife: String = "",
     @SerialName("primary_topic") val primaryTopic: String = "",
     val tags: List<String> = emptyList(),
-    val quote: VideoQuote? = null,
-    @SerialName("hn_mentions") val hnMentions: Int = 0,
-    @SerialName("hn_recommenders") val hnRecommenders: Int = 0,
-    @SerialName("hn_rec_months") val hnRecMonths: Int = 0,
-    @SerialName("hn_strong_recs") val hnStrongRecs: Int = 0,
-    @SerialName("hn_first_year") val hnFirstYear: Int? = null,
-    @SerialName("hn_last_year") val hnLastYear: Int? = null,
+    val quote: HackerTubeQuoteDto? = null,
+    val hn: HackerTubeHnDto? = null,
     val score: Double = 0.0
-)
+) {
+    fun toVideoItem(): VideoItem = VideoItem(
+        vid = vid,
+        url = "https://www.youtube.com/watch?v=$vid",
+        title = title,
+        channel = channel,
+        summary = summary,
+        whyHn = whyHn,
+        contentType = contentType,
+        level = level,
+        shelfLife = shelfLife,
+        primaryTopic = primaryTopic,
+        tags = tags,
+        quote = quote?.let { VideoQuote(text = it.text, hnCommentId = it.id, year = it.year) },
+        hnMentions = hn?.mentions ?: 0,
+        hnRecommenders = hn?.recommenders ?: 0,
+        hnFirstYear = hn?.first?.toIntOrNull(),
+        hnLastYear = hn?.last?.toIntOrNull(),
+        score = score
+    )
+}
 
 @Serializable
-data class MentionItem(
-    @SerialName("hn_comment_id") val hnCommentId: Long = 0L,
-    @SerialName("hn_url") val hnUrl: String = "",
+internal data class HackerTubeCommentDto(
+    val id: Long = 0L,
     val author: String = "",
-    val month: String = "",
-    @SerialName("story_title") val storyTitle: String = "",
+    val ym: String = "",
+    val story: String = "",
     val stance: String = "",
     val why: String = "",
     val quote: String = "",
     val text: String = ""
+) {
+    fun toMentionItem(): MentionItem = MentionItem(
+        hnCommentId = id,
+        hnUrl = if (id > 0L) "https://news.ycombinator.com/item?id=$id" else "",
+        author = author,
+        month = ym,
+        storyTitle = story,
+        stance = stance,
+        why = why,
+        quote = quote,
+        text = text
+    )
+}
+
+@Serializable
+internal data class HackerTubeVideoDetailDto(
+    val video: HackerTubeVideoDto,
+    val comments: List<HackerTubeCommentDto> = emptyList()
 )
 
 @Serializable
-data class HomeResponse(
-    val picks: List<VideoItem> = emptyList(),
-    @SerialName("hidden_gems") val hiddenGems: List<VideoItem> = emptyList(),
-    @SerialName("most_discussed") val mostDiscussed: List<VideoItem> = emptyList()
+internal data class HackerTubeSearchDto(
+    val weak: Boolean = false,
+    val results: List<HackerTubeVideoDto> = emptyList()
 )
 
 @Serializable
-data class TopicCount(
+internal data class HackerTubeAreaDto(
     val id: String,
     val name: String,
-    @SerialName("video_count") val videoCount: Int = 0
+    val count: Int = 0
 )
 
 @Serializable
-data class CategoriesResponse(
-    @SerialName("content_types") val contentTypes: List<String> = emptyList(),
-    val topics: List<TopicCount> = emptyList()
-)
-
-@Serializable
-data class VideoPageResponse(
-    val items: List<VideoItem> = emptyList(),
-    val limit: Int = 30,
-    val offset: Int = 0,
-    @SerialName("has_more") val hasMore: Boolean = false
-)
-
-@Serializable
-data class VideoDetailResponse(
-    val video: VideoItem,
-    val mentions: List<MentionItem> = emptyList()
-)
-
-@Serializable
-data class RelatedVideosResponse(
-    val items: List<VideoItem> = emptyList()
-)
-
-@Serializable
-data class CatalogueMetaResponse(
-    @SerialName("video_count") val videoCount: Int = 0,
-    @SerialName("mention_count") val mentionCount: Int = 0,
-    @SerialName("api_version") val apiVersion: String = "1"
-)
-
-@Serializable
-data class HealthResponse(
-    val status: String = "not_ready",
-    @SerialName("catalogue_ready") val catalogueReady: Boolean = false
-)
-
-data class HomeShelves(
-    val picks: List<VideoItem> = emptyList(),
-    val hidden: List<VideoItem> = emptyList(),
-    val discussed: List<VideoItem> = emptyList()
+internal data class HackerTubeStatsDto(
+    val videos: Int = 0,
+    val comments: Int = 0,
+    val recommenders: Int = 0
 )
