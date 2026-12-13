@@ -1,6 +1,6 @@
 package com.bootscreen.nerdtube.data
 
-import androidx.sqlite.db.SimpleSQLiteQuery
+import androidx.room.RoomRawQuery
 import kotlinx.coroutines.CancellationException
 
 data class HomeShelves(
@@ -36,7 +36,12 @@ class CatalogueRepository(private val dao: NerdTubeDao) {
         val match = SearchQueryBuilder.build(query)
         if (match.isBlank()) return emptyList()
         val statement = SearchSql.build(match, limit, offset)
-        return dao.searchVideos(SimpleSQLiteQuery(statement.sql, statement.args))
+        return dao.searchVideos(RoomRawQuery(statement.sql) { bind ->
+            bind.bindText(1, match)
+            bind.bindText(2, match)
+            bind.bindLong(3, limit.toLong())
+            bind.bindLong(4, offset.toLong())
+        })
     }
 
     private suspend fun <T> queryOrDefault(default: T, query: suspend () -> T): T =
