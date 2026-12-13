@@ -2,7 +2,6 @@ package com.bootscreen.nerdtube.ui.detail
 
 import android.annotation.SuppressLint
 import android.content.Intent
-import android.net.Uri
 import androidx.core.net.toUri
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
