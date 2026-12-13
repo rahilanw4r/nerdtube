@@ -27,7 +27,7 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.13"
+          gradle-version: "8.14.9"
       - name: Verify pinned dataset committed to repository
         run: |
           set -euo pipefail
@@ -45,7 +45,7 @@ jobs:
           python -m pip install --quiet numpy==2.2.6
           python scripts/build_similarity.py app/src/main/assets/hackertube-data.zip app/src/main/assets/similar_videos.jsonl
       - name: Build debug APK, minified release APK and release bundle
-        run: gradle assembleDebug assembleRelease bundleRelease
+        run: ./gradlew assembleDebug assembleRelease bundleRelease
       - name: Verify dataset and similarity index in every Android package
         run: |
           set -euo pipefail
@@ -85,7 +85,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Run unit tests and Android lint
-        run: gradle test lintRelease
+        run: ./gradlew test lintRelease
       - name: Upload Android lint report
         if: always()
         uses: actions/upload-artifact@v4
