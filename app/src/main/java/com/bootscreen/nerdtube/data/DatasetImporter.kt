@@ -1,7 +1,8 @@
 package com.bootscreen.nerdtube.data
 
 import android.content.Context
-import androidx.room.withTransaction
+import androidx.room.useWriterConnection
+import androidx.room.immediateTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
@@ -23,7 +24,8 @@ class DatasetImporter(private val context: Context, private val database: NerdTu
         var areas = emptyList<TaxonomyAreaEntity>()
         var categories = emptyList<TaxonomyCategoryEntity>()
 
-        database.withTransaction {
+        database.useWriterConnection { connection ->
+            connection.immediateTransaction {
             context.assets.open(ASSET_NAME).use { asset ->
                 ZipInputStream(asset).use { zip ->
                     var entry = zip.nextEntry
