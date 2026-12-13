@@ -43,25 +43,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.14.9"
-      - name: Verify pinned dataset committed to repository
-        run: |
-          set -euo pipefail
-          test -s app/src/main/assets/hackertube-data.zip
-          echo "c61bd220d1f3899152f63e6b159eece612f4da49727cc9e970bebba70279892e  app/src/main/assets/hackertube-data.zip" | sha256sum --check -
-          unzip -t app/src/main/assets/hackertube-data.zip
-          for required in videos.jsonl mentions.jsonl related.jsonl taxonomy.json embedding_ids.json embeddings.npy; do
-            unzip -Z1 app/src/main/assets/hackertube-data.zip | grep -Eq "(^|/)$required$" || {
-              echo "::error::Required dataset entry missing: $required"
-              exit 1
-            }
-          done
-      - name: Generate on-device video similarity index
-        run: |
-          python -m pip install --quiet numpy==2.2.6
-          python scripts/build_similarity.py app/src/main/assets/hackertube-data.zip app/src/main/assets/similar_videos.jsonl
       - name: Build debug APK, minified release APK and release bundle
         run: ./gradlew assembleDebug assembleRelease bundleRelease
-      - name: Verify dataset and similarity index in every Android package
+      - name: Verify no offline dataset is bundled in Android packages
         run: |
           set -euo pipefail
           DEBUG_APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
@@ -71,13 +55,15 @@ jobs:
           test -n "$RELEASE_APK"
           test -n "$RELEASE_AAB"
           for package in "$DEBUG_APK" "$RELEASE_APK"; do
-            unzip -Z1 "$package" | grep -Fx "assets/hackertube-data.zip"
-            unzip -Z1 "$package" | grep -Fx "assets/similar_videos.jsonl"
-            unzip -p "$package" assets/hackertube-data.zip | sha256sum | grep -F "c61bd220d1f3899152f63e6b159eece612f4da49727cc9e970bebba70279892e"
+            if unzip -Z1 "$package" | grep -Eq "^assets/(hackertube-data\.zip|similar_videos\.jsonl)$"; then
+              echo "::error::Offline dataset asset must not be bundled in $package"
+              exit 1
+            fi
           done
-          unzip -Z1 "$RELEASE_AAB" | grep -Fx "base/assets/hackertube-data.zip"
-          unzip -Z1 "$RELEASE_AAB" | grep -Fx "base/assets/similar_videos.jsonl"
-          unzip -p "$RELEASE_AAB" base/assets/hackertube-data.zip | sha256sum | grep -F "c61bd220d1f3899152f63e6b159eece612f4da49727cc9e970bebba70279892e"
+          if unzip -Z1 "$RELEASE_AAB" | grep -Eq "^base/assets/(hackertube-data\.zip|similar_videos\.jsonl)$"; then
+            echo "::error::Offline dataset asset must not be bundled in $RELEASE_AAB"
+            exit 1
+          fi
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:

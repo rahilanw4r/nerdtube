@@ -2,8 +2,6 @@ package com.bootscreen.nerdtube.data
 
 import android.content.Context
 import androidx.room.Room
-import androidx.room.RoomDatabase
-import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 
 object DatabaseProvider {
@@ -14,15 +12,11 @@ object DatabaseProvider {
             instance ?: Room.databaseBuilder(
                 context.applicationContext,
                 NerdTubeDatabase::class.java,
-                "nerdtube.db"
+                "nerdtube_library.db"
             )
                 .setDriver(BundledSQLiteDriver())
-                .addMigrations(NerdTubeDatabase.MIGRATION_1_2, NerdTubeDatabase.MIGRATION_2_3)
-                .addCallback(object : RoomDatabase.Callback() {
-                    override fun onCreate(connection: SQLiteConnection) {
-                        FtsSchema.install(connection)
-                    }
-                })
+                .addMigrations(NerdTubeDatabase.MIGRATION_2_3, NerdTubeDatabase.MIGRATION_3_4)
+                .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
                 .also { instance = it }
         }

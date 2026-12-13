@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.bootscreen.nerdtube.data.CatalogueRepository
 import com.bootscreen.nerdtube.data.HomeShelves
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -18,16 +19,27 @@ class HomeViewModel(private val repository: CatalogueRepository) : ViewModel() {
         private set
     var loading by mutableStateOf(true)
         private set
+    var error by mutableStateOf<String?>(null)
+        private set
     private var job: Job? = null
 
     fun refresh() {
         job?.cancel()
         job = viewModelScope.launch {
             loading = true
-            val loaded = repository.homeShelves()
-            ensureActive()
-            shelves = loaded
-            loading = false
+            error = null
+            try {
+                val loaded = repository.homeShelves()
+                ensureActive()
+                shelves = loaded
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (err: Exception) {
+                ensureActive()
+                error = err.message ?: "Unable to reach the NerdTube catalogue server."
+            } finally {
+                loading = false
+            }
         }
     }
 

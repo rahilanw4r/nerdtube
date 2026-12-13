@@ -45,7 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bootscreen.nerdtube.data.NerdTubeDao
-import com.bootscreen.nerdtube.data.VideoEntity
+import com.bootscreen.nerdtube.data.VideoItem
 import com.bootscreen.nerdtube.ui.components.VideoThumbnailBox
 import kotlinx.coroutines.launch
 
@@ -54,7 +54,7 @@ fun LibraryScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
     val tabs = listOf("Watch later", "Liked", "History")
     var selectedTab by remember { mutableIntStateOf(0) }
     var refreshKey by remember { mutableIntStateOf(0) }
-    var videos by remember { mutableStateOf<List<VideoEntity>>(emptyList()) }
+    var videos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var loadFailed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -64,9 +64,9 @@ fun LibraryScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
         loadFailed = false
         runCatching {
             videos = when (selectedTab) {
-                0 -> dao.watchLaterVideos()
-                1 -> dao.likedVideos()
-                else -> dao.watchHistory()
+                0 -> dao.watchLaterVideos().map { it.toVideoItem() }
+                1 -> dao.likedVideos().map { it.toVideoItem() }
+                else -> dao.watchHistory().map { it.toVideoItem() }
             }
         }.onFailure {
             videos = emptyList()
@@ -198,7 +198,7 @@ fun LibraryScreen(dao: NerdTubeDao, onVideoClick: (String) -> Unit) {
 
 @Composable
 private fun LibraryVideoCard(
-    video: VideoEntity,
+    video: VideoItem,
     onClick: () -> Unit,
     onRemove: () -> Unit
 ) {

@@ -13,11 +13,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -35,30 +38,44 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.bootscreen.nerdtube.BuildConfig
-import com.bootscreen.nerdtube.data.DatasetStateEntity
+import com.bootscreen.nerdtube.data.AppPreferences
+import com.bootscreen.nerdtube.data.CatalogueMetaResponse
+import com.bootscreen.nerdtube.data.CatalogueRepository
 import com.bootscreen.nerdtube.data.NerdTubeDao
 import com.bootscreen.nerdtube.data.ThemeMode
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
 
 @Composable
 fun SettingsScreen(
+    repository: CatalogueRepository,
     dao: NerdTubeDao,
     middleFrameThumbnails: Boolean,
     onMiddleFrameThumbnailsChange: (Boolean) -> Unit,
     themeMode: ThemeMode,
-    onThemeModeChange: (ThemeMode) -> Unit
+    onThemeModeChange: (ThemeMode) -> Unit,
+    apiBaseUrl: String,
+    onApiBaseUrlChange: (String) -> Unit
 ) {
-    var dataset by remember { mutableStateOf<DatasetStateEntity?>(null) }
+    var meta by remember { mutableStateOf<CatalogueMetaResponse?>(null) }
+    var serverStatus by remember { mutableStateOf<String?>(null) }
+    var urlDraft by remember(apiBaseUrl) { mutableStateOf(apiBaseUrl) }
+    var testingServer by remember { mutableStateOf(false) }
     var historyCount by remember { mutableIntStateOf(0) }
     var showClearDialog by remember { mutableStateOf(false) }
     var cleared by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(dao) {
-        dataset = runCatching { dao.datasetState() }.getOrNull()
+    LaunchedEffect(dao, repository, apiBaseUrl) {
         historyCount = runCatching { dao.historyCount() }.getOrDefault(0)
+        runCatching { repository.meta() }
+            .onSuccess {
+                meta = it
+                serverStatus = "Connected (${it.videoCount} videos)"
+            }
+            .onFailure {
+                meta = null
+                serverStatus = "Offline / unreachable"
+            }
     }
 
     if (showClearDialog) {
@@ -88,10 +105,77 @@ fun SettingsScreen(
     ) {
         item {
             Text(
-                "NerdTube keeps your library and catalogue on this device.",
+                "Catalogue, search, and recommendations are fetched online. Your personal library stays on this device.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        item {
+            SettingsCard(title = "Catalogue server") {
+                OutlinedTextField(
+                    value = urlDraft,
+                    onValueChange = { urlDraft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    label = { Text("API Base URL") },
+                    placeholder = { Text(AppPreferences.DEFAULT_API_BASE_URL) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary
+                    )
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = {
+                            onApiBaseUrlChange(urlDraft)
+                            testingServer = true
+                            serverStatus = "Testing…"
+                            scope.launch {
+                                runCatching { repository.meta() }
+                                    .onSuccess {
+                                        meta = it
+                                        serverStatus = "Connected (${it.videoCount} videos)"
+                                    }
+                                    .onFailure { err ->
+                                        meta = null
+                                        serverStatus = err.message ?: "Connection failed"
+                                    }
+                                testingServer = false
+                            }
+                        },
+                        enabled = !testingServer,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(if (testingServer) "Checking…" else "Save & test")
+                    }
+                    if (urlDraft != AppPreferences.DEFAULT_API_BASE_URL) {
+                        OutlinedButton(
+                            onClick = {
+                                urlDraft = AppPreferences.DEFAULT_API_BASE_URL
+                                onApiBaseUrlChange(AppPreferences.DEFAULT_API_BASE_URL)
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            Text("Reset")
+                        }
+                    }
+                }
+                if (serverStatus != null) {
+                    Text(
+                        serverStatus.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (meta != null) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
         item {
             SettingsCard(title = "Appearance") {
@@ -177,16 +261,14 @@ fun SettingsScreen(
             }
         }
         item {
-            SettingsCard(title = "Catalogue") {
-                val current = dataset
+            SettingsCard(title = "Online catalogue") {
+                val current = meta
                 if (current == null) {
-                    Text("Dataset information is not available yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Connect to a NerdTube server to view catalogue stats.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     StatLine("Videos", current.videoCount.toString())
                     StatLine("Hacker News mentions", current.mentionCount.toString())
-                    StatLine("Related-video links", current.relatedCount.toString())
-                    StatLine("Export date", current.exportDate)
-                    StatLine("Imported", DateFormat.getDateTimeInstance().format(Date(current.importedAtEpochMillis)))
+                    StatLine("API version", current.apiVersion)
                 }
             }
         }

@@ -13,9 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.bootscreen.nerdtube.data.AppPreferences
-import com.bootscreen.nerdtube.data.ImportRunner
-import com.bootscreen.nerdtube.data.ImportState
-import com.bootscreen.nerdtube.data.ImportStatus
 import com.bootscreen.nerdtube.data.ThemeMode
 import com.bootscreen.nerdtube.ui.NerdTubeApp
 import com.bootscreen.nerdtube.ui.theme.NerdTubeTheme
@@ -23,9 +20,7 @@ import com.bootscreen.nerdtube.ui.theme.NerdTubeTheme
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val splashScreen = installSplashScreen()
-        // Hold the splash only until we know whether an import is needed; progress is then shown in-app.
-        splashScreen.setKeepOnScreenCondition { ImportStatus.state.value is ImportState.Checking }
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
@@ -57,12 +52,9 @@ class MainActivity : ComponentActivity() {
                     onThemeModeChange = {
                         themeMode = it
                         preferences.themeMode = it
-                    },
-                    onRetryImport = { ImportRunner.start(this) }
+                    }
                 )
             }
         }
-
-        ImportRunner.start(this)
     }
 }

@@ -152,14 +152,7 @@ fun SearchScreen(repository: CatalogueRepository, onVideoClick: (String) -> Unit
         }
 
         if (vm.searched && !vm.loading) {
-            item {
-                Text(
-                    "${vm.results.size} results · ranked by relevance",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (vm.results.isEmpty()) {
+            if (vm.error != null) {
                 item {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -171,24 +164,60 @@ fun SearchScreen(repository: CatalogueRepository, onVideoClick: (String) -> Unit
                             Modifier.padding(20.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("No matches found", style = MaterialTheme.typography.titleMedium)
+                            Text("Search unavailable", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "Try fewer or different keywords.",
-                                style = MaterialTheme.typography.bodyMedium,
+                                vm.error.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             OutlinedButton(
-                                onClick = { vm.onQueryChange("") },
+                                onClick = { vm.onQueryChange(vm.query) },
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Text("Clear search")
+                                Text("Retry")
                             }
                         }
                     }
                 }
-            }
-            items(vm.results, key = { it.vid }) { video ->
-                VideoRow(video) { onVideoClick(video.vid) }
+            } else {
+                item {
+                    Text(
+                        "${vm.results.size} results · ranked by relevance",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (vm.results.isEmpty()) {
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            Column(
+                                Modifier.padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("No matches found", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Try fewer or different keywords.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                OutlinedButton(
+                                    onClick = { vm.onQueryChange("") },
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text("Clear search")
+                                }
+                            }
+                        }
+                    }
+                }
+                items(vm.results, key = { it.vid }) { video ->
+                    VideoRow(video) { onVideoClick(video.vid) }
+                }
             }
         }
     }

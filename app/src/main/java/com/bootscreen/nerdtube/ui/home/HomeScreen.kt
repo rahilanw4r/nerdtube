@@ -7,18 +7,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,20 +33,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bootscreen.nerdtube.data.CatalogueRepository
-import com.bootscreen.nerdtube.data.VideoEntity
+import com.bootscreen.nerdtube.data.VideoItem
 import com.bootscreen.nerdtube.ui.components.CarouselVideoCard
 import com.bootscreen.nerdtube.ui.components.VideoRow
 
 @Composable
-fun HomeScreen(repository: CatalogueRepository, onVideoClick: (String) -> Unit) {
+fun HomeScreen(
+    repository: CatalogueRepository,
+    onOpenSettings: () -> Unit,
+    onVideoClick: (String) -> Unit
+) {
     val vm: HomeViewModel = viewModel(factory = HomeViewModel.factory(repository))
     LaunchedEffect(vm) { vm.refresh() }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh() }
     val shelves = vm.shelves
+    val error = vm.error
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -53,7 +59,7 @@ fun HomeScreen(repository: CatalogueRepository, onVideoClick: (String) -> Unit) 
             HeroBanner(modifier = Modifier.padding(horizontal = 16.dp))
         }
 
-        if (vm.loading) {
+        if (vm.loading && shelves.picks.isEmpty()) {
             item {
                 LinearProgressIndicator(
                     modifier = Modifier
@@ -66,7 +72,36 @@ fun HomeScreen(repository: CatalogueRepository, onVideoClick: (String) -> Unit) 
             }
         }
 
-        if (!vm.loading && shelves.picks.isEmpty()) {
+        if (!vm.loading && error != null && shelves.picks.isEmpty()) {
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                ) {
+                    Column(
+                        Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Catalogue server unreachable", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            error,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { vm.refresh() }, shape = RoundedCornerShape(12.dp)) {
+                                Text("Retry")
+                            }
+                            OutlinedButton(onClick = onOpenSettings, shape = RoundedCornerShape(12.dp)) {
+                                Text("Server settings")
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (!vm.loading && shelves.picks.isEmpty()) {
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -75,23 +110,12 @@ fun HomeScreen(repository: CatalogueRepository, onVideoClick: (String) -> Unit) 
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Text(
-                        "No videos found in the catalogue.",
+                        "No videos found in the online catalogue.",
                         modifier = Modifier.padding(20.dp),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
-        }
-
-        if (shelves.personal.isNotEmpty()) {
-            item {
-                ShelfSection(
-                    title = "Picked for you",
-                    subtitle = "Calculated on-device from your likes, Watch later, and history.",
-                    videos = shelves.personal,
-                    onVideoClick = onVideoClick
-                )
             }
         }
 
@@ -199,7 +223,7 @@ private fun HeroBanner(modifier: Modifier = Modifier) {
 private fun ShelfSection(
     title: String,
     subtitle: String,
-    videos: List<VideoEntity>,
+    videos: List<VideoItem>,
     onVideoClick: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -8,7 +8,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.bootscreen.nerdtube.data.CatalogueRepository
-import com.bootscreen.nerdtube.data.VideoEntity
+import com.bootscreen.nerdtube.data.VideoItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -22,9 +23,9 @@ class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel()
         private set
     var topic by mutableStateOf("")
         private set
-    var sort by mutableStateOf("score")
+    var sort by mutableStateOf("recommended")
         private set
-    var videos by mutableStateOf<List<VideoEntity>>(emptyList())
+    var videos by mutableStateOf<List<VideoItem>>(emptyList())
         private set
     var loading by mutableStateOf(true)
         private set
@@ -32,18 +33,25 @@ class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel()
         private set
     var hasMore by mutableStateOf(false)
         private set
+    var error by mutableStateOf<String?>(null)
+        private set
 
     private var job: Job? = null
 
     init {
-        viewModelScope.launch {
-            types = repository.contentTypes()
-            topics = repository.popularTopics()
-        }
+        loadCategories()
         reload()
     }
 
-    /** Selecting the active value again clears it; an empty value means "All". */
+    private fun loadCategories() {
+        viewModelScope.launch {
+            runCatching { repository.categories() }.onSuccess { categories ->
+                types = categories.contentTypes
+                topics = categories.topics.take(40).map { it.name }
+            }
+        }
+    }
+
     fun selectType(value: String) {
         type = if (type == value) "" else value
         reload()
@@ -62,7 +70,12 @@ class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel()
     fun clearFilters() {
         type = ""
         topic = ""
-        sort = "score"
+        sort = "recommended"
+        reload()
+    }
+
+    fun retry() {
+        if (types.isEmpty() && topics.isEmpty()) loadCategories()
         reload()
     }
 
@@ -71,11 +84,19 @@ class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel()
         loadingMore = true
         val offset = videos.size
         job = viewModelScope.launch {
-            val page = runCatching { repository.browse(type, topic, sort, PAGE_SIZE + 1, offset) }.getOrDefault(emptyList())
-            ensureActive()
-            videos = (videos + page.take(PAGE_SIZE)).distinctBy { it.vid }
-            hasMore = page.size > PAGE_SIZE
-            loadingMore = false
+            try {
+                val page = repository.browse(type, topic, sort, PAGE_SIZE, offset)
+                ensureActive()
+                videos = (videos + page.items).distinctBy { it.vid }
+                hasMore = page.hasMore
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (err: Exception) {
+                ensureActive()
+                error = err.message ?: "Failed to load more videos."
+            } finally {
+                loadingMore = false
+            }
         }
     }
 
@@ -84,11 +105,22 @@ class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel()
         job = viewModelScope.launch {
             loading = true
             loadingMore = false
-            val page = runCatching { repository.browse(type, topic, sort, PAGE_SIZE + 1, 0) }.getOrDefault(emptyList())
-            ensureActive()
-            videos = page.take(PAGE_SIZE)
-            hasMore = page.size > PAGE_SIZE
-            loading = false
+            error = null
+            try {
+                val page = repository.browse(type, topic, sort, PAGE_SIZE, 0)
+                ensureActive()
+                videos = page.items
+                hasMore = page.hasMore
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (err: Exception) {
+                ensureActive()
+                videos = emptyList()
+                hasMore = false
+                error = err.message ?: "Unable to load videos."
+            } finally {
+                loading = false
+            }
         }
     }
 

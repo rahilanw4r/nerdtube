@@ -51,7 +51,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -62,8 +61,7 @@ import com.bootscreen.nerdtube.R
 import com.bootscreen.nerdtube.data.AppPreferences
 import com.bootscreen.nerdtube.data.CatalogueRepository
 import com.bootscreen.nerdtube.data.DatabaseProvider
-import com.bootscreen.nerdtube.data.ImportState
-import com.bootscreen.nerdtube.data.ImportStatus
+import com.bootscreen.nerdtube.data.NerdTubeApiClient
 import com.bootscreen.nerdtube.data.ThemeMode
 import com.bootscreen.nerdtube.ui.browse.BrowseScreen
 import com.bootscreen.nerdtube.ui.components.LocalMiddleFrameThumbnails
@@ -79,32 +77,21 @@ import com.bootscreen.nerdtube.ui.navigation.SettingsRoute
 import com.bootscreen.nerdtube.ui.search.SearchScreen
 import com.bootscreen.nerdtube.ui.settings.SettingsScreen
 
-@Composable
-fun NerdTubeApp(
-    themeMode: ThemeMode,
-    onThemeModeChange: (ThemeMode) -> Unit,
-    onRetryImport: () -> Unit
-) {
-    val importState by ImportStatus.state.collectAsStateWithLifecycle()
-    if (importState !is ImportState.Ready) {
-        ImportGate(importState, onRetryImport)
-    } else {
-        NerdTubeScaffold(themeMode = themeMode, onThemeModeChange = onThemeModeChange)
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NerdTubeScaffold(
+fun NerdTubeApp(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
     val dao = remember(context) { DatabaseProvider.get(context).dao() }
-    val repository = remember(dao) { CatalogueRepository(dao) }
     val preferences = remember(context) { AppPreferences(context) }
     var middleFrame by remember { mutableStateOf(preferences.middleFrameThumbnails) }
+    var apiBaseUrl by remember { mutableStateOf(preferences.apiBaseUrl) }
+    val apiClient = remember { NerdTubeApiClient { preferences.apiBaseUrl } }
+    val repository = remember(apiClient) { CatalogueRepository(apiClient) }
+
     val entry by navController.currentBackStackEntryAsState()
     val destination = entry?.destination
     val isDetail = destination?.hasRoute<DetailRoute>() == true
@@ -281,7 +268,11 @@ private fun NerdTubeScaffold(
                 exitTransition = { fadeOut(animationSpec = tween(180)) }
             ) {
                 composable<HomeRoute> {
-                    HomeScreen(repository) { navController.navigate(DetailRoute(it)) }
+                    HomeScreen(
+                        repository = repository,
+                        onOpenSettings = { navController.navigate(SettingsRoute) { launchSingleTop = true } },
+                        onVideoClick = { navController.navigate(DetailRoute(it)) }
+                    )
                 }
                 composable<BrowseRoute> {
                     BrowseScreen(repository) { navController.navigate(DetailRoute(it)) }
@@ -289,6 +280,7 @@ private fun NerdTubeScaffold(
                 composable<DetailRoute> { backStackEntry ->
                     val route = backStackEntry.toRoute<DetailRoute>()
                     DetailScreen(
+                        repository = repository,
                         dao = dao,
                         vid = route.vid,
                         onBack = { navController.popBackStack() },
@@ -303,6 +295,7 @@ private fun NerdTubeScaffold(
                 }
                 composable<SettingsRoute> {
                     SettingsScreen(
+                        repository = repository,
                         dao = dao,
                         middleFrameThumbnails = middleFrame,
                         onMiddleFrameThumbnailsChange = {
@@ -310,7 +303,12 @@ private fun NerdTubeScaffold(
                             preferences.middleFrameThumbnails = it
                         },
                         themeMode = themeMode,
-                        onThemeModeChange = onThemeModeChange
+                        onThemeModeChange = onThemeModeChange,
+                        apiBaseUrl = apiBaseUrl,
+                        onApiBaseUrlChange = {
+                            preferences.apiBaseUrl = it
+                            apiBaseUrl = preferences.apiBaseUrl
+                        }
                     )
                 }
             }

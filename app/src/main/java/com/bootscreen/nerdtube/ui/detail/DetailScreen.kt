@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -53,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,37 +70,61 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.bootscreen.nerdtube.data.MentionEntity
+import com.bootscreen.nerdtube.data.CatalogueRepository
+import com.bootscreen.nerdtube.data.MentionItem
 import com.bootscreen.nerdtube.data.NerdTubeDao
-import com.bootscreen.nerdtube.data.SimilarVideosIndex
-import com.bootscreen.nerdtube.data.VideoEntity
+import com.bootscreen.nerdtube.data.VideoItem
 import com.bootscreen.nerdtube.ui.components.CarouselVideoCard
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick: (String) -> Unit) {
+fun DetailScreen(
+    repository: CatalogueRepository,
+    dao: NerdTubeDao,
+    vid: String,
+    onBack: () -> Unit,
+    onVideoClick: (String) -> Unit
+) {
     val context = LocalContext.current
-    var video by remember(vid) { mutableStateOf<VideoEntity?>(null) }
-    var comments by remember(vid) { mutableStateOf<List<MentionEntity>>(emptyList()) }
-    var similarVideos by remember(vid) { mutableStateOf<List<VideoEntity>>(emptyList()) }
+    var video by remember(vid) { mutableStateOf<VideoItem?>(null) }
+    var comments by remember(vid) { mutableStateOf<List<MentionItem>>(emptyList()) }
+    var similarVideos by remember(vid) { mutableStateOf<List<VideoItem>>(emptyList()) }
     var loading by remember(vid) { mutableStateOf(true) }
+    var loadError by remember(vid) { mutableStateOf<String?>(null) }
+    var reloadKey by remember(vid) { mutableIntStateOf(0) }
     var isLiked by remember(vid) { mutableStateOf(false) }
     var isWatchLater by remember(vid) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(dao, vid) {
+    LaunchedEffect(repository, dao, vid, reloadKey) {
         loading = true
-        video = dao.video(vid)
-        comments = dao.recommendationsFor(vid)
-        val similarIds = SimilarVideosIndex.relatedVideoIds(context, vid)
-        val similarById = if (similarIds.isEmpty()) emptyMap() else dao.videosByIds(similarIds).associateBy { it.vid }
-        similarVideos = similarIds.mapNotNull { similarById[it] }.filter { it.vid != vid && it.shelfLife != "news" }
-        dao.recordWatch(vid, System.currentTimeMillis())
-        val saved = dao.libraryEntry(vid)
-        isLiked = saved?.likedAt != null
-        isWatchLater = saved?.watchLaterAt != null
-        loading = false
+        loadError = null
+        try {
+            val detail = repository.videoDetail(vid)
+            video = detail.video
+            comments = detail.mentions
+            similarVideos = runCatching { repository.relatedVideos(vid, limit = 8) }.getOrDefault(emptyList())
+            val loaded = detail.video
+            dao.recordWatch(
+                vid = loaded.vid,
+                title = loaded.title,
+                channel = loaded.channel,
+                primaryTopic = loaded.primaryTopic,
+                contentType = loaded.contentType,
+                hnRecommenders = loaded.hnRecommenders,
+                hnMentions = loaded.hnMentions,
+                timestamp = System.currentTimeMillis()
+            )
+            val saved = dao.libraryEntry(vid)
+            isLiked = saved?.likedAt != null
+            isWatchLater = saved?.watchLaterAt != null
+        } catch (err: Exception) {
+            video = null
+            loadError = err.message ?: "Unable to load video details."
+        } finally {
+            loading = false
+        }
     }
 
     if (loading) {
@@ -115,9 +141,21 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
     val item = video
     if (item == null) {
         Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("VIDEO NOT FOUND", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            Text("This video is not present in the installed dataset.", style = MaterialTheme.typography.titleLarge)
-            OutlinedButton(onClick = onBack, shape = RoundedCornerShape(12.dp)) { Text("Go back") }
+            Text(
+                if (loadError != null) "UNABLE TO LOAD VIDEO" else "VIDEO NOT FOUND",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                loadError ?: "This video is not available in the online catalogue.",
+                style = MaterialTheme.typography.titleLarge
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (loadError != null) {
+                    Button(onClick = { reloadKey++ }, shape = RoundedCornerShape(12.dp)) { Text("Retry") }
+                }
+                OutlinedButton(onClick = onBack, shape = RoundedCornerShape(12.dp)) { Text("Go back") }
+            }
         }
         return
     }
@@ -228,7 +266,16 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
                             OutlinedButton(
                                 onClick = {
                                     scope.launch {
-                                        dao.addLike(item.vid, System.currentTimeMillis())
+                                        dao.addLike(
+                                            vid = item.vid,
+                                            title = item.title,
+                                            channel = item.channel,
+                                            primaryTopic = item.primaryTopic,
+                                            contentType = item.contentType,
+                                            hnRecommenders = item.hnRecommenders,
+                                            hnMentions = item.hnMentions,
+                                            timestamp = System.currentTimeMillis()
+                                        )
                                         isLiked = true
                                     }
                                 },
@@ -263,7 +310,16 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
                             OutlinedButton(
                                 onClick = {
                                     scope.launch {
-                                        dao.addWatchLater(item.vid, System.currentTimeMillis())
+                                        dao.addWatchLater(
+                                            vid = item.vid,
+                                            title = item.title,
+                                            channel = item.channel,
+                                            primaryTopic = item.primaryTopic,
+                                            contentType = item.contentType,
+                                            hnRecommenders = item.hnRecommenders,
+                                            hnMentions = item.hnMentions,
+                                            timestamp = System.currentTimeMillis()
+                                        )
                                         isWatchLater = true
                                     }
                                 },
@@ -279,7 +335,7 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
                         Spacer(Modifier.weight(1f))
 
                         OutlinedButton(
-                            onClick = { openExternal(context, item.url) },
+                            onClick = { openExternal(context, item.url.ifBlank { "https://www.youtube.com/watch?v=${item.vid}" }) },
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                         ) {
@@ -307,7 +363,8 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
                         Text(item.whyHn, style = MaterialTheme.typography.bodyMedium)
                     }
 
-                    if (item.quoteText?.isNotBlank() == true) {
+                    val quoteText = item.quote?.text
+                    if (!quoteText.isNullOrBlank()) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
@@ -330,11 +387,11 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                     Text(
-                                        "“${item.quoteText}”",
+                                        "“$quoteText”",
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontStyle = FontStyle.Italic
                                     )
-                                    val quoteLink = item.quoteHnCommentId?.let { "https://news.ycombinator.com/item?id=$it" }
+                                    val quoteLink = item.quote.hnCommentId?.let { "https://news.ycombinator.com/item?id=$it" }
                                     if (quoteLink != null) {
                                         TextButtonLink("Open original comment", quoteLink)
                                     }
@@ -343,11 +400,7 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
                         }
                     }
 
-                    val tags = runCatching {
-                        org.json.JSONArray(item.tagsJson).let { array ->
-                            (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }
-                        }
-                    }.getOrDefault(emptyList())
+                    val tags = item.tags.filter { it.isNotBlank() }
                     if (tags.isNotEmpty()) {
                         Text(
                             "TOPICS",
@@ -383,7 +436,7 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("More like this", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            "Nearest neighbours from on-device video embeddings.",
+                            "Related videos from Hacker News co-recommendations.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -404,7 +457,7 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Hacker News discussion", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "${comments.size} recommendation comments from the dataset",
+                    "${comments.size} recommendation comments",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -420,7 +473,7 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Text(
-                        "No recommendation comments are available for this video in the installed export.",
+                        "No recommendation comments are available for this video.",
                         Modifier.padding(18.dp),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -429,7 +482,7 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
             }
         }
 
-        items(comments, key = { "${it.hnCommentId}-${it.vid}" }) { comment ->
+        items(comments, key = { "${it.hnCommentId}-${it.author}-${it.month}" }) { comment ->
             RecommendationComment(comment) {
                 openExternal(context, comment.hnUrl)
             }
@@ -438,7 +491,7 @@ fun DetailScreen(dao: NerdTubeDao, vid: String, onBack: () -> Unit, onVideoClick
 }
 
 @Composable
-private fun RecommendationComment(comment: MentionEntity, onOpen: () -> Unit) {
+private fun RecommendationComment(comment: MentionItem, onOpen: () -> Unit) {
     val authorName = comment.author.ifBlank { "Hacker News user" }
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

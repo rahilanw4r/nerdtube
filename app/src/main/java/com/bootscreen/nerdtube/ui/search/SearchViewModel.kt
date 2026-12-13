@@ -8,8 +8,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.bootscreen.nerdtube.data.CatalogueRepository
-import com.bootscreen.nerdtube.data.SearchQueryBuilder
-import com.bootscreen.nerdtube.data.VideoEntity
+import com.bootscreen.nerdtube.data.VideoItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -18,11 +18,13 @@ import kotlinx.coroutines.launch
 class SearchViewModel(private val repository: CatalogueRepository) : ViewModel() {
     var query by mutableStateOf("")
         private set
-    var results by mutableStateOf<List<VideoEntity>>(emptyList())
+    var results by mutableStateOf<List<VideoItem>>(emptyList())
         private set
     var loading by mutableStateOf(false)
         private set
     var searched by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
         private set
 
     private var job: Job? = null
@@ -30,7 +32,8 @@ class SearchViewModel(private val repository: CatalogueRepository) : ViewModel()
     fun onQueryChange(value: String) {
         query = value
         job?.cancel()
-        if (SearchQueryBuilder.build(value).isBlank()) {
+        error = null
+        if (value.trim().isEmpty()) {
             results = emptyList()
             loading = false
             searched = false
@@ -39,16 +42,26 @@ class SearchViewModel(private val repository: CatalogueRepository) : ViewModel()
         loading = true
         job = viewModelScope.launch {
             delay(DEBOUNCE_MILLIS)
-            val found = runCatching { repository.search(value) }.getOrDefault(emptyList())
-            ensureActive()
-            results = found
-            loading = false
-            searched = true
+            try {
+                val found = repository.search(value)
+                ensureActive()
+                results = found
+                searched = true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (err: Exception) {
+                ensureActive()
+                results = emptyList()
+                searched = true
+                error = err.message ?: "Search request failed."
+            } finally {
+                loading = false
+            }
         }
     }
 
     companion object {
-        private const val DEBOUNCE_MILLIS = 220L
+        private const val DEBOUNCE_MILLIS = 260L
 
         fun factory(repository: CatalogueRepository) = viewModelFactory {
             initializer { SearchViewModel(repository) }

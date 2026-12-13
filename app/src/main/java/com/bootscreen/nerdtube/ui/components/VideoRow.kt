@@ -38,11 +38,11 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.bootscreen.nerdtube.R
-import com.bootscreen.nerdtube.data.VideoEntity
+import com.bootscreen.nerdtube.data.VideoItem
 import com.bootscreen.nerdtube.data.thumbnailUrl
 
 @Composable
-fun VideoRow(video: VideoEntity, onClick: () -> Unit = {}) {
+fun VideoRow(video: VideoItem, onClick: () -> Unit = {}) {
     VideoCardInternal(
         video = video,
         modifier = Modifier.fillMaxWidth(),
@@ -53,7 +53,7 @@ fun VideoRow(video: VideoEntity, onClick: () -> Unit = {}) {
 
 @Composable
 fun CarouselVideoCard(
-    video: VideoEntity,
+    video: VideoItem,
     width: Dp = 276.dp,
     onClick: () -> Unit = {}
 ) {
@@ -67,7 +67,7 @@ fun CarouselVideoCard(
 
 @Composable
 private fun VideoCardInternal(
-    video: VideoEntity,
+    video: VideoItem,
     modifier: Modifier,
     compact: Boolean,
     onClick: () -> Unit
@@ -161,7 +161,7 @@ private fun VideoCardInternal(
 
 @Composable
 fun VideoThumbnailBox(
-    video: VideoEntity,
+    video: VideoItem,
     modifier: Modifier = Modifier,
     showBadges: Boolean = true
 ) {

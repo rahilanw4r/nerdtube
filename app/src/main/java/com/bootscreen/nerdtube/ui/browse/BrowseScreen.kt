@@ -48,7 +48,7 @@ import com.bootscreen.nerdtube.data.CatalogueRepository
 import com.bootscreen.nerdtube.ui.components.VideoRow
 
 private val SORT_OPTIONS = listOf(
-    "score" to "Recommended",
+    "recommended" to "Recommended",
     "discussed" to "Most discussed",
     "recommenders" to "Most recommenders",
     "recent" to "Recent HN activity"
@@ -59,7 +59,7 @@ fun BrowseScreen(repository: CatalogueRepository, onVideoClick: (String) -> Unit
     val vm: BrowseViewModel = viewModel(factory = BrowseViewModel.factory(repository))
     var sortMenu by remember { mutableStateOf(false) }
     val sortLabel = SORT_OPTIONS.firstOrNull { it.first == vm.sort }?.second ?: "Recommended"
-    val hasActiveFilters = vm.type.isNotEmpty() || vm.topic.isNotEmpty() || vm.sort != "score"
+    val hasActiveFilters = vm.type.isNotEmpty() || vm.topic.isNotEmpty() || vm.sort != "recommended"
 
     val chipColors = FilterChipDefaults.filterChipColors(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -213,7 +213,34 @@ fun BrowseScreen(repository: CatalogueRepository, onVideoClick: (String) -> Unit
                 )
             }
         }
-        if (!vm.loading && vm.videos.isEmpty()) {
+        if (!vm.loading && vm.error != null && vm.videos.isEmpty()) {
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                ) {
+                    Column(
+                        Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Unable to load catalogue", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            vm.error.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = { vm.retry() },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Retry")
+                        }
+                    }
+                }
+            }
+        } else if (!vm.loading && vm.videos.isEmpty()) {
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
