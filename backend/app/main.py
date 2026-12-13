@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .db import database, ready
 
-TOKEN_RE = re.compile(r"[\\w-]{2,}", re.UNICODE)
+TOKEN_RE = re.compile(r"[\w-]{2,}", re.UNICODE)
 MAX_PAGE_SIZE = 50
 
 
@@ -114,8 +114,6 @@ def browse(
     limit: int = Query(30, ge=1, le=MAX_PAGE_SIZE),
     offset: int = Query(0, ge=0, le=1_000_000),
 ):
-    if not ready():
-        raise HTTPException(503, "Catalogue is being prepared")
     order = {
         "recommended": "score DESC",
         "discussed": "hn_mentions DESC, score DESC",
@@ -124,6 +122,8 @@ def browse(
     }.get(sort)
     if order is None:
         raise HTTPException(400, "Unsupported sort value")
+    if not ready():
+        raise HTTPException(503, "Catalogue is being prepared")
     sql = base_video_query() + """
         WHERE shelf_life != 'news' AND (? = '' OR content_type = ?)
           AND (? = '' OR primary_topic = ?)
