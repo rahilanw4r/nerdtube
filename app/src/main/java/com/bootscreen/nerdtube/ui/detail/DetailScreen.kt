@@ -12,6 +12,9 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -63,7 +66,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,7 +80,7 @@ import com.bootscreen.nerdtube.data.NerdTubeDao
 import com.bootscreen.nerdtube.data.VideoItem
 import com.bootscreen.nerdtube.ui.components.ChannelAvatar
 import com.bootscreen.nerdtube.ui.components.CompactVideoRow
-import com.bootscreen.nerdtube.ui.components.LiquidGlassSurface
+import com.bootscreen.nerdtube.ui.components.LiquidGlassPillButton
 import kotlinx.coroutines.launch
 
 @Composable
@@ -86,6 +88,7 @@ fun DetailScreen(
     repository: CatalogueRepository,
     dao: NerdTubeDao,
     vid: String,
+    autoplay: Boolean,
     onBack: () -> Unit,
     onVideoClick: (String) -> Unit
 ) {
@@ -140,10 +143,13 @@ fun DetailScreen(
                     FrameLayout(ctx).apply {
                         fullscreenView?.let { v ->
                             (v.parent as? ViewGroup)?.removeView(v)
-                            addView(v, ViewGroup.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
-                            ))
+                            addView(
+                                v,
+                                ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                )
+                            )
                         }
                     }
                 },
@@ -168,6 +174,7 @@ fun DetailScreen(
             if (vid.matches(Regex("^[A-Za-z0-9_-]{11}$"))) {
                 YouTubeEmbed(
                     vid = vid,
+                    autoplay = autoplay,
                     onEnterFullscreen = { fullscreenView = it },
                     onExitFullscreen = { fullscreenView = null },
                     onOpenExternal = { openExternal(context, "https://www.youtube.com/watch?v=$vid") }
@@ -177,11 +184,11 @@ fun DetailScreen(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(10.dp)
-                    .size(36.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onBack),
                 shape = CircleShape,
-                color = Color(0x99090B10)
+                color = Color(0x990F0F0F)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -275,9 +282,7 @@ fun DetailScreen(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        GlassActionPill(
-                            icon = if (isLiked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
-                            label = if (isLiked) "Liked" else "Like",
+                        LiquidGlassPillButton(
                             active = isLiked,
                             onClick = {
                                 scope.launch {
@@ -295,10 +300,16 @@ fun DetailScreen(
                                     isLiked = !isLiked
                                 }
                             }
-                        )
-                        GlassActionPill(
-                            icon = if (isSaved) Icons.Rounded.CheckCircle else Icons.Outlined.Download,
-                            label = if (isSaved) "Saved" else "Download",
+                        ) {
+                            Icon(
+                                imageVector = if (isLiked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(if (isLiked) "Liked" else "Like", style = MaterialTheme.typography.labelLarge)
+                        }
+
+                        LiquidGlassPillButton(
                             active = isSaved,
                             onClick = {
                                 scope.launch {
@@ -316,11 +327,16 @@ fun DetailScreen(
                                     isSaved = !isSaved
                                 }
                             }
-                        )
-                        GlassActionPill(
-                            icon = Icons.Outlined.Share,
-                            label = "Share",
-                            active = false,
+                        ) {
+                            Icon(
+                                imageVector = if (isSaved) Icons.Rounded.CheckCircle else Icons.Outlined.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(if (isSaved) "Saved" else "Download", style = MaterialTheme.typography.labelLarge)
+                        }
+
+                        LiquidGlassPillButton(
                             onClick = {
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
@@ -334,28 +350,36 @@ fun DetailScreen(
                                     context.startActivity(Intent.createChooser(shareIntent, "Share video"))
                                 }
                             }
-                        )
-                        GlassActionPill(
-                            icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                            label = "YouTube",
-                            active = false,
+                        ) {
+                            Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Text("Share", style = MaterialTheme.typography.labelLarge)
+                        }
+
+                        LiquidGlassPillButton(
                             onClick = {
                                 openExternal(context, item.url.ifBlank { "https://www.youtube.com/watch?v=${item.vid}" })
                             }
-                        )
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Text("Open", style = MaterialTheme.typography.labelLarge)
+                        }
                     }
 
-                    if (item.whyHn.isNotBlank() || item.summary.isNotBlank()) {
-                        LiquidGlassSurface(
+                    val cleanSummary = item.summary.trim()
+                    val cleanWhy = sanitizeCommunityText(item.whyHn)
+                    val primaryDesc = cleanSummary.ifBlank { cleanWhy }
+                    if (primaryDesc.isNotBlank()) {
+                        Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable { descriptionExpanded = !descriptionExpanded },
-                            shape = RoundedCornerShape(16.dp),
-                            alpha = 0.72f
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { descriptionExpanded = !descriptionExpanded }
+                                .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
                         ) {
                             Column(
-                                Modifier.padding(14.dp),
+                                Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(
@@ -371,17 +395,16 @@ fun DetailScreen(
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                val previewText = item.whyHn.ifBlank { item.summary }
                                 Text(
-                                    text = previewText,
+                                    text = primaryDesc,
                                     style = MaterialTheme.typography.bodySmall,
                                     maxLines = if (descriptionExpanded) Int.MAX_VALUE else 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 if (descriptionExpanded) {
-                                    if (item.summary.isNotBlank() && item.whyHn.isNotBlank()) {
+                                    if (cleanWhy.isNotBlank() && cleanWhy != primaryDesc) {
                                         Text(
-                                            item.summary,
+                                            cleanWhy,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -403,17 +426,18 @@ fun DetailScreen(
 
             if (comments.isNotEmpty()) {
                 item {
-                    LiquidGlassSurface(
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 14.dp, vertical = 4.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable { showAllComments = !showAllComments },
-                        shape = RoundedCornerShape(16.dp),
-                        alpha = 0.72f
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showAllComments = !showAllComments }
+                            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Column(
-                            Modifier.padding(14.dp),
+                            Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Row(
@@ -428,7 +452,7 @@ fun DetailScreen(
                                 Text(
                                     if (showAllComments) "Hide" else "Show all",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.secondary
                                 )
                             }
                             if (!showAllComments) {
@@ -479,43 +503,12 @@ fun DetailScreen(
     }
 }
 
-@Composable
-private fun GlassActionPill(
-    icon: ImageVector,
-    label: String,
-    active: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(50),
-        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
-        border = androidx.compose.foundation.BorderStroke(
-            0.75.dp,
-            if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
-        )
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground
-            )
-        }
-    }
-}
+private fun sanitizeCommunityText(raw: String): String =
+    raw.trim()
+        .replace(Regex("\\bHN's\\b"), "The community's")
+        .replace(Regex("\\bHN\\b"), "the community")
+        .replace(Regex("\\bHacker News\\b", RegexOption.IGNORE_CASE), "the community")
+        .replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 
 @Composable
 private fun CommentRow(comment: MentionItem, onOpen: () -> Unit) {
@@ -547,7 +540,7 @@ private fun CommentRow(comment: MentionItem, onOpen: () -> Unit) {
                 modifier = Modifier.padding(start = 24.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
             ) {
-                Text("View thread", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text("View thread", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
             }
         }
     }
@@ -569,6 +562,7 @@ private fun openExternal(context: android.content.Context, url: String) {
 @Composable
 private fun YouTubeEmbed(
     vid: String,
+    autoplay: Boolean,
     onEnterFullscreen: (View) -> Unit,
     onExitFullscreen: () -> Unit,
     onOpenExternal: () -> Unit
@@ -577,7 +571,7 @@ private fun YouTubeEmbed(
     var embedFailed by remember(vid) { mutableStateOf(false) }
     var customViewCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
 
-    val webView = remember(vid) {
+    val webView = remember(vid, autoplay) {
         WebView(context).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
             settings.javaScriptEnabled = true
@@ -587,6 +581,9 @@ private fun YouTubeEmbed(
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            // Use standard Mobile Chrome User-Agent to avoid WebView Error 152-4 restrictions
+            settings.userAgentString =
+                "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             webChromeClient = object : WebChromeClient() {
@@ -623,8 +620,21 @@ private fun YouTubeEmbed(
                     }
                 }
             }
-            val embedUrl = "https://www.youtube.com/embed/$vid?playsinline=1&rel=0&modestbranding=1"
-            loadUrl(embedUrl, mapOf("Referer" to "https://www.youtube.com/"))
+            val origin = "https://com.bootscreen.nerdtube"
+            val autoParam = if (autoplay) "1" else "0"
+            val html = """
+                <!doctype html><html><head>
+                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+                <style>html,body{margin:0;padding:0;background:#000;width:100%;height:100%;overflow:hidden}
+                iframe{border:0;width:100%;height:100%}</style></head><body>
+                <iframe src="https://www.youtube.com/embed/$vid?playsinline=1&rel=0&autoplay=$autoParam&enablejsapi=1&origin=$origin"
+                title="Video player"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerpolicy="strict-origin-when-cross-origin"
+                allowfullscreen></iframe>
+                </body></html>
+            """.trimIndent()
+            loadDataWithBaseURL(origin, html, "text/html", "UTF-8", null)
         }
     }
 
@@ -638,7 +648,7 @@ private fun YouTubeEmbed(
         )
         if (embedFailed) {
             Box(
-                Modifier.fillMaxSize().background(Color(0xCC090B10)),
+                Modifier.fillMaxSize().background(Color(0xCC0F0F0F)),
                 contentAlignment = Alignment.Center
             ) {
                 Button(onClick = onOpenExternal, shape = RoundedCornerShape(50)) {

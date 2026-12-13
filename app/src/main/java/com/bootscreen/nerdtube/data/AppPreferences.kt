@@ -22,12 +22,22 @@ class AppPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_MIDDLE_FRAME, false)
         set(value) { prefs.edit { putBoolean(KEY_MIDDLE_FRAME, value) } }
 
+    var compactFeed: Boolean
+        get() = prefs.getBoolean(KEY_COMPACT_FEED, false)
+        set(value) { prefs.edit { putBoolean(KEY_COMPACT_FEED, value) } }
+
+    var autoplay: Boolean
+        get() = prefs.getBoolean(KEY_AUTOPLAY, true)
+        set(value) { prefs.edit { putBoolean(KEY_AUTOPLAY, value) } }
+
     var themeMode: ThemeMode
         get() = ThemeMode.fromKey(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.storageKey))
         set(value) { prefs.edit { putString(KEY_THEME_MODE, value.storageKey) } }
 
     private companion object {
         const val KEY_MIDDLE_FRAME = "middle_frame_thumbnails"
+        const val KEY_COMPACT_FEED = "compact_feed"
+        const val KEY_AUTOPLAY = "autoplay"
         const val KEY_THEME_MODE = "theme_mode"
     }
 }

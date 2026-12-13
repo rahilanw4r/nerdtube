@@ -91,6 +91,12 @@ interface NerdTubeDao {
     @Query("UPDATE library_entries SET lastWatchedAt = NULL WHERE lastWatchedAt IS NOT NULL")
     suspend fun clearHistory()
 
+    @Query("UPDATE library_entries SET likedAt = NULL WHERE likedAt IS NOT NULL")
+    suspend fun clearLikes()
+
+    @Query("UPDATE library_entries SET watchLaterAt = NULL WHERE watchLaterAt IS NOT NULL")
+    suspend fun clearWatchLater()
+
     @Query("UPDATE library_entries SET lastWatchedAt = NULL WHERE vid = :vid")
     suspend fun clearHistoryFor(vid: String)
 

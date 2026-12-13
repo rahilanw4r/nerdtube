@@ -5,18 +5,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -28,9 +24,13 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -43,9 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -64,9 +62,7 @@ import com.bootscreen.nerdtube.data.DatabaseProvider
 import com.bootscreen.nerdtube.data.NerdTubeApiClient
 import com.bootscreen.nerdtube.data.ThemeMode
 import com.bootscreen.nerdtube.ui.browse.BrowseScreen
-import com.bootscreen.nerdtube.ui.components.LiquidGlassSurface
 import com.bootscreen.nerdtube.ui.components.LocalMiddleFrameThumbnails
-import com.bootscreen.nerdtube.ui.components.liquidGlassBackdrop
 import com.bootscreen.nerdtube.ui.detail.DetailScreen
 import com.bootscreen.nerdtube.ui.home.HomeScreen
 import com.bootscreen.nerdtube.ui.library.LibraryScreen
@@ -90,6 +86,8 @@ fun NerdTubeApp(
     val dao = remember(context) { DatabaseProvider.get(context).dao() }
     val preferences = remember(context) { AppPreferences(context) }
     var middleFrame by remember { mutableStateOf(preferences.middleFrameThumbnails) }
+    var compactFeed by remember { mutableStateOf(preferences.compactFeed) }
+    var autoplay by remember { mutableStateOf(preferences.autoplay) }
     val apiClient = remember { NerdTubeApiClient() }
     val repository = remember(apiClient) { CatalogueRepository(apiClient) }
 
@@ -104,13 +102,14 @@ fun NerdTubeApp(
         Scaffold(
             modifier = Modifier
                 .fillMaxSize()
-                .background(liquidGlassBackdrop()),
-            containerColor = Color.Transparent,
+                .background(MaterialTheme.colorScheme.background),
+            containerColor = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground,
             topBar = {
                 if (!isDetail && !isSearch) {
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.85f),
+                            containerColor = MaterialTheme.colorScheme.background,
                             titleContentColor = MaterialTheme.colorScheme.onBackground,
                             navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
                             actionIconContentColor = MaterialTheme.colorScheme.onBackground
@@ -166,68 +165,81 @@ fun NerdTubeApp(
             },
             bottomBar = {
                 if (!hideBottomBar) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 24.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LiquidGlassSurface(
-                            modifier = Modifier.fillMaxWidth().height(56.dp),
-                            shape = RoundedCornerShape(28.dp),
-                            alpha = 0.82f,
-                            elevation = 8.dp
+                    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                        NavigationBar(
+                            modifier = Modifier.height(60.dp),
+                            containerColor = MaterialTheme.colorScheme.background,
+                            tonalElevation = 0.dp
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                val isHome = destination?.hasRoute<HomeRoute>() == true
-                                val isBrowse = destination?.hasRoute<BrowseRoute>() == true
-                                val isLibrary = destination?.hasRoute<LibraryRoute>() == true
+                            val itemColors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.onBackground,
+                                selectedTextColor = MaterialTheme.colorScheme.onBackground,
+                                indicatorColor = Color.Transparent,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            val isHome = destination?.hasRoute<HomeRoute>() == true
+                            val isBrowse = destination?.hasRoute<BrowseRoute>() == true
+                            val isLibrary = destination?.hasRoute<LibraryRoute>() == true
 
-                                GlassNavItem(
-                                    label = "Home",
-                                    icon = if (isHome) Icons.Rounded.Home else Icons.Outlined.Home,
-                                    selected = isHome,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        navController.navigate(HomeRoute) {
-                                            popUpTo<HomeRoute> { saveState = true }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
+                            NavigationBarItem(
+                                selected = isHome,
+                                onClick = {
+                                    navController.navigate(HomeRoute) {
+                                        popUpTo<HomeRoute> { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
                                     }
-                                )
-                                GlassNavItem(
-                                    label = "Explore",
-                                    icon = if (isBrowse) Icons.Rounded.Explore else Icons.Outlined.Explore,
-                                    selected = isBrowse,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        navController.navigate(BrowseRoute) {
-                                            popUpTo<HomeRoute> { saveState = true }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
+                                },
+                                icon = {
+                                    Icon(
+                                        if (isHome) Icons.Rounded.Home else Icons.Outlined.Home,
+                                        contentDescription = "Home"
+                                    )
+                                },
+                                label = { Text("Home", style = MaterialTheme.typography.labelSmall) },
+                                colors = itemColors
+                            )
+                            NavigationBarItem(
+                                selected = isBrowse,
+                                onClick = {
+                                    navController.navigate(BrowseRoute) {
+                                        popUpTo<HomeRoute> { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
                                     }
-                                )
-                                GlassNavItem(
-                                    label = "Library",
-                                    icon = if (isLibrary) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
-                                    selected = isLibrary,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        navController.navigate(LibraryRoute) {
-                                            popUpTo<HomeRoute> { saveState = true }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
+                                },
+                                icon = {
+                                    Icon(
+                                        if (isBrowse) Icons.Rounded.Explore else Icons.Outlined.Explore,
+                                        contentDescription = "Explore"
+                                    )
+                                },
+                                label = { Text("Explore", style = MaterialTheme.typography.labelSmall) },
+                                colors = itemColors
+                            )
+                            NavigationBarItem(
+                                selected = isLibrary,
+                                onClick = {
+                                    navController.navigate(LibraryRoute) {
+                                        popUpTo<HomeRoute> { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
                                     }
-                                )
-                            }
+                                },
+                                icon = {
+                                    Icon(
+                                        if (isLibrary) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
+                                        contentDescription = "Library"
+                                    )
+                                },
+                                label = { Text("Library", style = MaterialTheme.typography.labelSmall) },
+                                colors = itemColors
+                            )
                         }
                     }
                 }
@@ -236,13 +248,17 @@ fun NerdTubeApp(
             NavHost(
                 navController = navController,
                 startDestination = HomeRoute,
-                modifier = Modifier.padding(padding),
-                enterTransition = { fadeIn(animationSpec = tween(120)) },
-                exitTransition = { fadeOut(animationSpec = tween(120)) }
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(padding),
+                enterTransition = { fadeIn(animationSpec = tween(140)) },
+                exitTransition = { fadeOut(animationSpec = tween(140)) }
             ) {
                 composable<HomeRoute> {
                     HomeScreen(
                         repository = repository,
+                        compactFeed = compactFeed,
                         onOpenSettings = { navController.navigate(SettingsRoute) { launchSingleTop = true } },
                         onVideoClick = { navController.navigate(DetailRoute(it)) }
                     )
@@ -256,6 +272,7 @@ fun NerdTubeApp(
                         repository = repository,
                         dao = dao,
                         vid = route.vid,
+                        autoplay = autoplay,
                         onBack = { navController.popBackStack() },
                         onVideoClick = { navController.navigate(DetailRoute(it)) }
                     )
@@ -273,10 +290,21 @@ fun NerdTubeApp(
                 composable<SettingsRoute> {
                     SettingsScreen(
                         dao = dao,
+                        repository = repository,
                         middleFrameThumbnails = middleFrame,
                         onMiddleFrameThumbnailsChange = {
                             middleFrame = it
                             preferences.middleFrameThumbnails = it
+                        },
+                        compactFeed = compactFeed,
+                        onCompactFeedChange = {
+                            compactFeed = it
+                            preferences.compactFeed = it
+                        },
+                        autoplay = autoplay,
+                        onAutoplayChange = {
+                            autoplay = it
+                            preferences.autoplay = it
                         },
                         themeMode = themeMode,
                         onThemeModeChange = onThemeModeChange
@@ -284,32 +312,5 @@ fun NerdTubeApp(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun GlassNavItem(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Icon(imageVector = icon, contentDescription = label, tint = tint, modifier = Modifier.size(20.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = tint
-        )
     }
 }

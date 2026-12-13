@@ -15,49 +15,49 @@ import androidx.compose.ui.unit.sp
 import com.bootscreen.nerdtube.data.ThemeMode
 
 private val LightColors = lightColorScheme(
-    primary = SapphireLight,
+    primary = LightAccent,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE3E9FF),
-    onPrimaryContainer = Color(0xFF13266B),
-    secondary = DeepCyan,
+    primaryContainer = Color(0xFFE5EBFF),
+    onPrimaryContainer = Color(0xFF10246E),
+    secondary = Color(0xFF065FD4),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD8F3F8),
-    onSecondaryContainer = Color(0xFF073B4C),
-    background = MistCanvas,
-    onBackground = MistText,
-    surface = MistGlass,
-    onSurface = MistText,
-    surfaceVariant = MistGlassElevated,
-    onSurfaceVariant = MistMuted,
-    outline = MistBorder,
-    outlineVariant = MistBorder
+    secondaryContainer = Color(0xFFDCEAFB),
+    onSecondaryContainer = Color(0xFF065FD4),
+    background = LightBackground,
+    onBackground = LightText,
+    surface = LightSurface,
+    onSurface = LightText,
+    surfaceVariant = LightSurfaceVariant,
+    onSurfaceVariant = LightMuted,
+    outline = LightDivider,
+    outlineVariant = LightDivider
 )
 
 private val DarkColors = darkColorScheme(
-    primary = SapphireDark,
-    onPrimary = Color(0xFF0B1945),
-    primaryContainer = Color(0xFF1F2B4D),
+    primary = DarkAccent,
+    onPrimary = Color(0xFF08143D),
+    primaryContainer = Color(0xFF1E294D),
     onPrimaryContainer = Color(0xFFDDE5FF),
-    secondary = IceCyan,
-    onSecondary = Color(0xFF05292B),
-    secondaryContainer = Color(0xFF122F38),
-    onSecondaryContainer = Color(0xFFB4F3F6),
-    background = ObsidianCanvas,
-    onBackground = ObsidianText,
-    surface = ObsidianGlass,
-    onSurface = ObsidianText,
-    surfaceVariant = ObsidianGlassElevated,
-    onSurfaceVariant = ObsidianMuted,
-    outline = ObsidianBorder,
-    outlineVariant = ObsidianBorder
+    secondary = Color(0xFF3EA6FF),
+    onSecondary = Color(0xFF06233D),
+    secondaryContainer = Color(0xFF172B42),
+    onSecondaryContainer = Color(0xFF3EA6FF),
+    background = DarkBackground,
+    onBackground = DarkText,
+    surface = DarkSurface,
+    onSurface = DarkText,
+    surfaceVariant = DarkSurfaceVariant,
+    onSurfaceVariant = DarkMuted,
+    outline = DarkDivider,
+    outlineVariant = DarkDivider
 )
 
 private val NerdShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(24.dp)
 )
 
 private val NerdTypography = Typography().let { base ->
@@ -65,18 +65,17 @@ private val NerdTypography = Typography().let { base ->
         headlineMedium = base.headlineMedium.copy(
             fontWeight = FontWeight.Bold,
             fontSize = 22.sp,
-            letterSpacing = (-0.4).sp
+            letterSpacing = (-0.3).sp
         ),
         headlineSmall = base.headlineSmall.copy(
             fontWeight = FontWeight.SemiBold,
             fontSize = 18.sp,
-            lineHeight = 24.sp,
-            letterSpacing = (-0.2).sp
+            lineHeight = 24.sp
         ),
         titleLarge = base.titleLarge.copy(
             fontWeight = FontWeight.Bold,
             fontSize = 19.sp,
-            letterSpacing = (-0.3).sp
+            letterSpacing = (-0.2).sp
         ),
         titleMedium = base.titleMedium.copy(
             fontWeight = FontWeight.Medium,
@@ -97,7 +96,7 @@ private val NerdTypography = Typography().let { base ->
             lineHeight = 16.sp
         ),
         labelLarge = base.labelLarge.copy(
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             fontSize = 13.sp
         ),
         labelMedium = base.labelMedium.copy(

@@ -1,7 +1,6 @@
 package com.bootscreen.nerdtube.ui.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,27 +19,32 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bootscreen.nerdtube.data.CatalogueRepository
+import com.bootscreen.nerdtube.ui.components.CompactVideoRow
+import com.bootscreen.nerdtube.ui.components.LiquidGlassPillButton
 import com.bootscreen.nerdtube.ui.components.VideoRow
 
 @Composable
 fun HomeScreen(
     repository: CatalogueRepository,
+    compactFeed: Boolean,
     onOpenSettings: () -> Unit,
     onVideoClick: (String) -> Unit
 ) {
     val vm: HomeViewModel = viewModel(factory = HomeViewModel.factory(repository))
 
-    Column(Modifier.fillMaxSize()) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -105,7 +109,11 @@ fun HomeScreen(
                         if (index >= vm.videos.size - 4 && vm.hasMore && !vm.loadingMore) {
                             LaunchedEffect(vm.videos.size) { vm.loadMore() }
                         }
-                        VideoRow(video) { onVideoClick(video.vid) }
+                        if (compactFeed) {
+                            CompactVideoRow(video, onClick = { onVideoClick(video.vid) })
+                        } else {
+                            VideoRow(video) { onVideoClick(video.vid) }
+                        }
                     }
                     if (vm.loadingMore) {
                         item {
@@ -129,22 +137,15 @@ fun YtChip(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    Surface(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .clickable(onClick = onClick),
+    LiquidGlassPillButton(
+        onClick = onClick,
+        active = selected,
         shape = RoundedCornerShape(50),
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-        border = androidx.compose.foundation.BorderStroke(
-            0.75.dp,
-            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-        )
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
     ) {
         Text(
             text = label,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onBackground
+            style = MaterialTheme.typography.labelLarge
         )
     }
 }
