@@ -4,7 +4,9 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <group android:scaleX="0.72" android:scaleY="0.72" android:pivotX="54" android:pivotY="54">
     <path android:fillColor="#FFFFFFFF" android:pathData="M14,48 C14,27 29,12 49,12 C59,12 69,16 77,19 L77,33 L84,28 L91,33 L91,25 C100,31 103,41 103,53 L103,72 C103,88 91,98 76,100 L38,103 C22,104 12,92 12,76 Z" />
     <path android:fillColor="#FFFFFFFF" android:pathData="M17,47 C27,43 39,41 49,42 C57,42 62,44 66,47 C70,44 77,42 85,42 C94,42 101,44 104,47 L104,57 C104,60 102,62 99,63 C98,78 91,84 78,84 C65,84 59,77 57,64 L55,64 C53,77 47,84 34,84 C21,84 14,77 13,63 C10,62 9,60 9,57 L9,51 C9,49 12,48 17,47 Z" />
     <path android:fillColor="#FFFFFFFF" android:pathData="M34,56 C34,54 36,53 38,54 L49,61 L38,72 C36,73 34,72 34,70 Z M79,56 C79,54 81,53 83,54 L94,61 L83,72 C81,73 79,72 79,70 Z" />
+    </group>
 </vector>
