@@ -20,7 +20,7 @@ def validate(export_dir: Path) -> dict:
             files = sorted(export_dir.glob("part-*.sql"))
             if len(files) != manifest["sql_files"]:
                 raise RuntimeError("SQL chunk count does not match manifest")
-            script = "\\n".join(path.read_text(encoding="utf-8") for path in files)
+            script = "\n".join(path.read_text(encoding="utf-8") for path in files)
             db.executescript(script)
             counts = {
                 "videos": db.execute("SELECT COUNT(*) FROM videos").fetchone()[0],
