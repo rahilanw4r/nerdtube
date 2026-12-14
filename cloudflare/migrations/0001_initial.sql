@@ -57,14 +57,9 @@ CREATE TABLE IF NOT EXISTS related_videos (
 CREATE INDEX IF NOT EXISTS idx_related_source ON related_videos(vid);
 
 CREATE VIRTUAL TABLE IF NOT EXISTS video_search USING fts5(
-  vid UNINDEXED, title, channel, summary, why_hn, tags, categories,
+  vid UNINDEXED, title, channel, summary, why_hn, tags, categories, mentions,
   tokenize = 'unicode61'
 );
-CREATE VIRTUAL TABLE IF NOT EXISTS mention_search USING fts5(
-  vid UNINDEXED, text, quote, why, story_title,
-  tokenize = 'unicode61'
-);
-
 CREATE TABLE IF NOT EXISTS catalogue_meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL

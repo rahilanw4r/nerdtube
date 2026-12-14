@@ -71,12 +71,13 @@ def export(archive_path: Path, output_dir: Path, max_statements: int = 250) -> d
     writer = ChunkWriter(output_dir, max_statements)
     # Make repeated imports deterministic and safe: clear dependent tables before parent rows.
     for statement in (
-        "DELETE FROM mention_search", "DELETE FROM video_search",
+        "DELETE FROM video_search",
         "DELETE FROM related_videos", "DELETE FROM mentions",
         "DELETE FROM videos", "DELETE FROM catalogue_meta",
     ):
         writer.add(statement)
     video_ids: set[str] = set()
+    search_docs: dict[str, dict[str, str]] = {}
     videos = mentions = related = 0
     with zipfile.ZipFile(archive_path) as archive:
         bad = archive.testzip()
@@ -100,11 +101,12 @@ def export(archive_path: Path, output_dir: Path, max_statements: int = 250) -> d
                 float(obj.get("score", 0)),
             ]
             writer.add("INSERT OR REPLACE INTO videos VALUES (" + ",".join(map(sql, values)) + ")")
-            search_values = [vid, obj.get("title", ""), obj.get("channel", ""),
-                obj.get("summary", ""), obj.get("why_hn", ""),
-                searchable(obj.get("tags") or []), searchable(obj.get("categories") or [])]
-            writer.add("INSERT INTO video_search(vid,title,channel,summary,why_hn,tags,categories) VALUES (" +
-                ",".join(map(sql, search_values)) + ")")
+            search_docs[vid] = {
+                "title": obj.get("title", ""), "channel": obj.get("channel", ""),
+                "summary": obj.get("summary", ""), "why_hn": obj.get("why_hn", ""),
+                "tags": searchable(obj.get("tags") or []),
+                "categories": searchable(obj.get("categories") or []), "mentions": "",
+            }
             videos += 1
 
         for obj in entries(archive, "mentions.jsonl"):
@@ -115,11 +117,18 @@ def export(archive_path: Path, output_dir: Path, max_statements: int = 250) -> d
                 obj.get("author", ""), obj.get("month", ""), obj.get("story_title", ""),
                 obj.get("stance", ""), obj.get("why", ""), obj.get("quote", ""), obj.get("text", "")]
             writer.add("INSERT OR REPLACE INTO mentions VALUES (" + ",".join(map(sql, values)) + ")")
-            search_values = [vid, obj.get("text", ""), obj.get("quote", ""),
-                obj.get("why", ""), obj.get("story_title", "")]
-            writer.add("INSERT INTO mention_search(vid,text,quote,why,story_title) VALUES (" +
-                ",".join(map(sql, search_values)) + ")")
+            searchable_text = " ".join(filter(None, (
+                obj.get("text", ""), obj.get("quote", ""), obj.get("why", ""), obj.get("story_title", "")
+            )))
+            search_docs[vid]["mentions"] += " " + searchable_text
             mentions += 1
+
+        # One FTS row per video keeps the initial D1 import within the free daily row-write quota.
+        for vid, doc in search_docs.items():
+            values = [vid, doc["title"], doc["channel"], doc["summary"], doc["why_hn"],
+                      doc["tags"], doc["categories"], doc["mentions"]]
+            writer.add("INSERT INTO video_search(vid,title,channel,summary,why_hn,tags,categories,mentions) VALUES (" +
+                       ",".join(map(sql, values)) + ")")
 
         for obj in entries(archive, "related.jsonl"):
             source = str(obj["vid"])
