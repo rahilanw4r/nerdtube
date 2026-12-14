@@ -33,5 +33,9 @@ jobs:
           python-version: "3.12"
       - name: Test D1 catalogue exporter
         run: python -m unittest discover -s tests -v
+      - name: Export pinned catalogue for D1
+        run: python scripts/export_d1.py ../backend/data/hackertube-data.zip --output /tmp/nerdtube-d1-export
+      - name: Validate complete D1 export
+        run: python scripts/validate_d1_export.py /tmp/nerdtube-d1-export
       - name: Type-check Worker
         run: npm run typecheck
