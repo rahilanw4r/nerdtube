@@ -79,6 +79,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.bootscreen.nerdtube.ui.player.PlayerControlsOverlay
 import com.bootscreen.nerdtube.ui.player.PlayerGestureHost
+import com.bootscreen.nerdtube.ui.player.SettingsSheetPage
 import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -104,11 +105,13 @@ import com.bootscreen.nerdtube.ui.detail.DetailScreen
 import com.bootscreen.nerdtube.ui.home.HomeScreen
 import com.bootscreen.nerdtube.ui.library.LibraryScreen
 import com.bootscreen.nerdtube.ui.navigation.BrowseRoute
+import com.bootscreen.nerdtube.ui.navigation.DeveloperRoute
 import com.bootscreen.nerdtube.ui.navigation.HomeRoute
 import com.bootscreen.nerdtube.ui.navigation.LibraryRoute
 import com.bootscreen.nerdtube.ui.navigation.SearchRoute
 import com.bootscreen.nerdtube.ui.navigation.SettingsRoute
 import com.bootscreen.nerdtube.ui.search.SearchScreen
+import com.bootscreen.nerdtube.ui.settings.DeveloperScreen
 import com.bootscreen.nerdtube.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
@@ -138,13 +141,17 @@ fun NerdTubeApp(
 
     val apiClient = remember { NerdTubeApiClient() }
     val repository = remember(apiClient) { CatalogueRepository(apiClient) }
+    LaunchedEffect(repository, playerController) {
+        playerController.setRelatedVideoLookup { vid -> repository.relatedVideos(vid, limit = 5) }
+    }
     val playerState by playerController.state.collectAsStateWithLifecycle()
 
     val entry by navController.currentBackStackEntryAsState()
     val destination = entry?.destination
     val isSettings = destination?.hasRoute<SettingsRoute>() == true
+    val isDeveloper = destination?.hasRoute<DeveloperRoute>() == true
     val isSearch = destination?.hasRoute<SearchRoute>() == true
-    val hideBottomBar = isSettings || isSearch
+    val hideNavBar = isSettings || isDeveloper || isSearch
 
     val showToast: (String) -> Unit = { msg ->
         scope.launch {
@@ -216,6 +223,7 @@ fun NerdTubeApp(
     val collapseProgress = remember { Animatable(if (playerState.isPlayerExpanded) 0f else 1f) }
     var isFullscreenRequested by remember { mutableStateOf(false) }
     var showPlayerSettingsSheet by remember { mutableStateOf(false) }
+    var settingsSheetPage by remember { mutableStateOf(SettingsSheetPage.MAIN) }
     var controlsVisible by remember { mutableStateOf(true) }
 
     LaunchedEffect(playerState.isPlayerExpanded, playerState.currentVideo?.vid) {
@@ -268,29 +276,31 @@ fun NerdTubeApp(
                                 actionIconContentColor = MaterialTheme.colorScheme.onBackground
                             ),
                             title = {
-                                if (isSettings) {
-                                    Text("Settings", style = MaterialTheme.typography.titleLarge)
-                                } else {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Image(
-                                            painter = painterResource(R.drawable.nerdtube_launcher_foreground),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(28.dp)
-                                        )
-                                        Text(
-                                            text = "NerdTube",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 20.sp,
-                                            letterSpacing = (-0.5).sp
-                                        )
+                                when {
+                                    isDeveloper -> Text("Creator & Developer", style = MaterialTheme.typography.titleLarge)
+                                    isSettings -> Text("Settings", style = MaterialTheme.typography.titleLarge)
+                                    else -> {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Image(
+                                                painter = painterResource(R.drawable.nerdtube_launcher_foreground),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(28.dp)
+                                            )
+                                            Text(
+                                                text = "NerdTube",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 20.sp,
+                                                letterSpacing = (-0.5).sp
+                                            )
+                                        }
                                     }
                                 }
                             },
                             navigationIcon = {
-                                if (isSettings) {
+                                if (isSettings || isDeveloper) {
                                     IconButton(onClick = { navController.popBackStack() }) {
                                         Icon(
                                             Icons.AutoMirrored.Outlined.ArrowBack,
@@ -300,7 +310,7 @@ fun NerdTubeApp(
                                 }
                             },
                             actions = {
-                                if (!isSettings) {
+                                if (!isSettings && !isDeveloper) {
                                     IconButton(onClick = {
                                         navController.navigate(SearchRoute) { launchSingleTop = true }
                                     }) {
@@ -317,7 +327,7 @@ fun NerdTubeApp(
                     }
                 },
                 bottomBar = {
-                    if (!hideBottomBar && !(playerState.isPlayerExpanded && playerState.currentVideo != null)) {
+                    if (!(playerState.isPlayerExpanded && playerState.currentVideo != null)) {
                         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
                             if (playerState.currentVideo != null) {
                                 MiniPlayerBar(
@@ -341,11 +351,12 @@ fun NerdTubeApp(
                                     onClose = { playerController.closePlayer() }
                                 )
                             }
-                            HorizontalDivider(
-                                thickness = 0.5.dp,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                            NavigationBar(
+                            if (!hideNavBar) {
+                                HorizontalDivider(
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outline
+                                )
+                                NavigationBar(
                                 modifier = Modifier.height(60.dp),
                                 containerColor = MaterialTheme.colorScheme.background,
                                 tonalElevation = 0.dp
@@ -415,6 +426,7 @@ fun NerdTubeApp(
                                     label = { Text("Library", style = MaterialTheme.typography.labelSmall) },
                                     colors = itemColors
                                 )
+                                }
                             }
                         }
                     }
@@ -483,8 +495,12 @@ fun NerdTubeApp(
                             onThemeModeChange = onThemeModeChange,
                             dynamicColors = dynamicColors,
                             onDynamicColorsChange = onDynamicColorsChange,
+                            onOpenDeveloper = { navController.navigate(DeveloperRoute) { launchSingleTop = true } },
                             onShowToast = showToast
                         )
+                    }
+                    composable<DeveloperRoute> {
+                        DeveloperScreen(onShowToast = showToast)
                     }
                 }
             }
@@ -499,6 +515,7 @@ fun NerdTubeApp(
                     collapseProgress = p,
                     isFullscreenRequested = isFullscreenRequested,
                     showSettingsSheet = showPlayerSettingsSheet,
+                    settingsSheetInitialPage = settingsSheetPage,
                     onDismissSettingsSheet = { showPlayerSettingsSheet = false },
                     onExitFullscreen = { isFullscreenRequested = false },
                     actions = cardActions,
@@ -581,8 +598,29 @@ fun NerdTubeApp(
                             onNext = { playerController.next() },
                             onSeekTo = { playerController.seekTo(it) },
                             onSeekBy = { playerController.seekBy(it) },
-                            onToggleCaptions = { playerController.toggleCaptions() },
-                            onOpenSettings = { showPlayerSettingsSheet = true },
+                            onToggleCaptions = {
+                                if (!playerState.captionsEnabled &&
+                                    preferences.preferredCaptionLanguage.isBlank() &&
+                                    playerState.captionTracks.isNotEmpty()
+                                ) {
+                                    settingsSheetPage = SettingsSheetPage.CAPTIONS
+                                    showPlayerSettingsSheet = true
+                                } else {
+                                    playerController.toggleCaptions()
+                                }
+                            },
+                            onOpenCaptionsSheet = {
+                                if (playerState.captionTracks.isNotEmpty()) {
+                                    settingsSheetPage = SettingsSheetPage.CAPTIONS
+                                    showPlayerSettingsSheet = true
+                                } else {
+                                    showToast("No captions available for this video")
+                                }
+                            },
+                            onOpenSettings = {
+                                settingsSheetPage = SettingsSheetPage.MAIN
+                                showPlayerSettingsSheet = true
+                            },
                             onToggleFullscreen = { isFullscreenRequested = !isFullscreenRequested },
                             onCollapse = {
                                 if (isFullscreenRequested) isFullscreenRequested = false

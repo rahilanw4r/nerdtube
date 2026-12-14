@@ -3,8 +3,10 @@ package com.bootscreen.nerdtube.ui.player
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +64,7 @@ import com.bootscreen.nerdtube.player.PlayerUiState
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PlayerControlsOverlay(
     state: PlayerUiState,
@@ -75,6 +78,7 @@ fun PlayerControlsOverlay(
     onSeekTo: (Int) -> Unit,
     onSeekBy: (Int) -> Unit,
     onToggleCaptions: () -> Unit,
+    onOpenCaptionsSheet: () -> Unit,
     onOpenSettings: () -> Unit,
     onToggleFullscreen: () -> Unit,
     onCollapse: () -> Unit,
@@ -125,6 +129,22 @@ fun PlayerControlsOverlay(
                 )
             }
     ) {
+        // Fallback scrim when DOCUMENT_START_SCRIPT is unsupported and video is paused/starting
+        if (!state.supportsDocumentStartScript && !state.isPlaying) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Black,
+                            0.28f to Color.Transparent,
+                            0.72f to Color.Transparent,
+                            1f to Color.Black
+                        )
+                    )
+            )
+        }
+
         // Double-tap seek feedback pill
         if (seekFeedback != null) {
             val (isForward, label) = seekFeedback!!
@@ -217,11 +237,24 @@ fun PlayerControlsOverlay(
                     } else {
                         Spacer(Modifier.weight(1f))
                     }
-                    IconButton(onClick = onToggleCaptions, modifier = Modifier.size(40.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .combinedClickable(
+                                onClick = onToggleCaptions,
+                                onLongClick = onOpenCaptionsSheet
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(
                             imageVector = if (state.captionsEnabled) Icons.Rounded.ClosedCaption else Icons.Outlined.ClosedCaption,
                             contentDescription = "Captions",
-                            tint = if (state.captionsEnabled) MaterialTheme.colorScheme.primary else Color.White,
+                            tint = when {
+                                !state.captionsAvailable -> Color(0x66FFFFFF)
+                                state.captionsEnabled -> MaterialTheme.colorScheme.primary
+                                else -> Color.White
+                            },
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -399,21 +432,18 @@ private fun PlayerSeekBar(
             ),
         contentAlignment = Alignment.BottomStart
     ) {
-        // Background track
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(trackHeight)
                 .background(Color(0x44FFFFFF))
         )
-        // Buffered track
         Box(
             modifier = Modifier
                 .fillMaxWidth(buffered)
                 .height(trackHeight)
                 .background(Color(0x80FFFFFF))
         )
-        // Played track
         Box(
             modifier = Modifier
                 .fillMaxWidth(played)

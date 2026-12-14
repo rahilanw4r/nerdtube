@@ -80,6 +80,7 @@ import com.bootscreen.nerdtube.ui.components.CompactVideoRow
 import com.bootscreen.nerdtube.ui.components.LiquidGlassPillButton
 import com.bootscreen.nerdtube.ui.components.VideoCardActions
 import com.bootscreen.nerdtube.ui.player.PlayerSettingsSheet
+import com.bootscreen.nerdtube.ui.player.SettingsSheetPage
 import kotlinx.coroutines.launch
 
 @Composable
@@ -92,6 +93,7 @@ fun DetailScreen(
     collapseProgress: Float,
     isFullscreenRequested: Boolean,
     showSettingsSheet: Boolean,
+    settingsSheetInitialPage: SettingsSheetPage,
     onDismissSettingsSheet: () -> Unit,
     onExitFullscreen: () -> Unit,
     actions: VideoCardActions,
@@ -181,9 +183,13 @@ fun DetailScreen(
     if (showSettingsSheet) {
         PlayerSettingsSheet(
             state = playerState,
+            initialPage = settingsSheetInitialPage,
             onDismiss = onDismissSettingsSheet,
+            onSelectQuality = { playerController.setQuality(it) },
             onSelectSpeed = { playerController.setPlaybackSpeed(it) },
-            onToggleCaptions = { playerController.toggleCaptions() },
+            onSelectCaptionTrack = { playerController.selectCaptionTrack(it) },
+            onSelectTranslationLanguage = { playerController.selectTranslationLanguage(it) },
+            onSelectCaptionFontSize = { playerController.setCaptionFontSize(it) },
             onToggleLoop = { playerController.setLoopVideo(it) },
             onSelectSleepTimer = { playerController.setSleepTimer(it) },
             onOpenInYouTube = { openExternal(context, "https://www.youtube.com/watch?v=$vid") },

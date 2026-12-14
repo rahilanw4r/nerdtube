@@ -13,12 +13,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /**
  * Handles vertical player gestures without conflicting with horizontal seek bar drags:
  * - Portrait drag down: drives [onDragCollapseDelta] and snaps to mini or expanded on release.
  * - Portrait swipe up: calls [onEnterFullscreen].
- * - Fullscreen swipe down: calls [onExitFullscreen].
+ * - Fullscreen landscape swipe up OR swipe down: calls [onExitFullscreen].
  */
 @Composable
 fun PlayerGestureHost(
@@ -50,7 +51,7 @@ fun PlayerGestureHost(
                     onDragStarted = { accumulatedDrag = 0f },
                     onDragStopped = { velocity ->
                         if (isFullscreen) {
-                            if (accumulatedDrag > 140f || velocity > 900f) {
+                            if (abs(accumulatedDrag) > 120f || abs(velocity) > 800f) {
                                 onExitFullscreen()
                             }
                         } else {

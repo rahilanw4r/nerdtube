@@ -8,12 +8,16 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -21,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
@@ -30,12 +35,16 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Loop
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,6 +60,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -58,28 +70,43 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import com.bootscreen.nerdtube.player.CaptionTrack
+import com.bootscreen.nerdtube.player.PlayerTrackModels
 import com.bootscreen.nerdtube.player.PlayerUiState
+import com.bootscreen.nerdtube.player.TranslationLanguage
 
-private enum class SettingsSheetPage {
-    MAIN, SPEED, SLEEP, HELP
+enum class SettingsSheetPage {
+    MAIN, QUALITY, SPEED, CAPTIONS, AUTO_TRANSLATE, SLEEP, HELP
 }
 
-private val SPEED_OPTIONS = listOf(0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
 private val SLEEP_OPTIONS = listOf(
     0 to "Off",
     15 to "15 minutes",
     30 to "30 minutes",
     45 to "45 minutes",
-    60 to "60 minutes"
+    60 to "60 minutes",
+    -1 to "End of video"
+)
+
+private val CAPTION_SIZES = listOf(
+    -1 to "Small",
+    0 to "Normal",
+    1 to "Medium",
+    2 to "Large",
+    3 to "Huge"
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerSettingsSheet(
     state: PlayerUiState,
+    initialPage: SettingsSheetPage = SettingsSheetPage.MAIN,
     onDismiss: () -> Unit,
+    onSelectQuality: (String) -> Unit,
     onSelectSpeed: (Float) -> Unit,
-    onToggleCaptions: () -> Unit,
+    onSelectCaptionTrack: (CaptionTrack?) -> Unit,
+    onSelectTranslationLanguage: (TranslationLanguage?) -> Unit,
+    onSelectCaptionFontSize: (Int) -> Unit,
     onToggleLoop: (Boolean) -> Unit,
     onSelectSleepTimer: (Int) -> Unit,
     onOpenInYouTube: () -> Unit,
@@ -92,7 +119,8 @@ fun PlayerSettingsSheet(
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
 
-    var page by remember { mutableStateOf(SettingsSheetPage.MAIN) }
+    var page by remember(initialPage) { mutableStateOf(initialPage) }
+    var translateQuery by remember { mutableStateOf("") }
     val vid = state.currentVideo?.vid.orEmpty()
 
     ModalBottomSheet(
@@ -125,14 +153,18 @@ fun PlayerSettingsSheet(
             ) {
                 when (activePage) {
                     SettingsSheetPage.MAIN -> {
+                        val qualityTrailing = when {
+                            state.preferredQualityCode == "auto" && state.qualityLabel.isNotBlank() && state.qualityLabel != "Auto" ->
+                                "Auto (${state.qualityLabel})"
+                            state.qualityLabel.isNotBlank() -> state.qualityLabel
+                            else -> "Auto"
+                        }
                         SheetSettingRow(
                             icon = Icons.Outlined.HighQuality,
                             label = "Quality",
-                            trailingValue = state.qualityLabel.ifBlank { "Auto" },
-                            showChevron = false,
-                            onClick = {
-                                onShowToast("Quality is managed automatically by the embedded player")
-                            }
+                            trailingValue = qualityTrailing,
+                            showChevron = true,
+                            onClick = { page = SettingsSheetPage.QUALITY }
                         )
                         SheetSettingRow(
                             icon = Icons.Outlined.Speed,
@@ -141,19 +173,22 @@ fun PlayerSettingsSheet(
                             showChevron = true,
                             onClick = { page = SettingsSheetPage.SPEED }
                         )
+                        val captionsAvailable = state.captionTracks.isNotEmpty()
+                        val captionTrailing = when {
+                            !captionsAvailable -> "Unavailable"
+                            state.activeTranslationLanguage != null ->
+                                "Auto-translate · ${state.activeTranslationLanguage.languageName}"
+                            state.captionsEnabled && state.activeCaptionTrack != null ->
+                                state.activeCaptionTrack.displayName
+                            else -> "Off"
+                        }
                         SheetSettingRow(
                             icon = Icons.Outlined.ClosedCaption,
                             label = "Captions",
-                            trailingValue = when {
-                                state.captionsEnabled -> "On"
-                                state.captionsAvailable -> "Off"
-                                else -> "Auto"
-                            },
-                            showChevron = false,
-                            onClick = {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onToggleCaptions()
-                            }
+                            trailingValue = captionTrailing,
+                            showChevron = captionsAvailable,
+                            enabled = captionsAvailable,
+                            onClick = { if (captionsAvailable) page = SettingsSheetPage.CAPTIONS }
                         )
                         SheetSwitchRow(
                             icon = Icons.Outlined.Loop,
@@ -164,10 +199,15 @@ fun PlayerSettingsSheet(
                                 onToggleLoop(it)
                             }
                         )
+                        val sleepTrailing = when {
+                            state.sleepEndOfVideo -> "End of video"
+                            state.sleepTimerMinutesRemaining > 0 -> "${state.sleepTimerMinutesRemaining} min"
+                            else -> "Off"
+                        }
                         SheetSettingRow(
                             icon = Icons.Outlined.Bedtime,
                             label = "Sleep timer",
-                            trailingValue = if (state.sleepTimerMinutesRemaining > 0) "${state.sleepTimerMinutesRemaining}m" else "Off",
+                            trailingValue = sleepTrailing,
                             showChevron = true,
                             onClick = { page = SettingsSheetPage.SLEEP }
                         )
@@ -199,12 +239,51 @@ fun PlayerSettingsSheet(
                         )
                     }
 
+                    SettingsSheetPage.QUALITY -> {
+                        SheetSubpageHeader(title = "Quality", onBack = { page = SettingsSheetPage.MAIN })
+                        SheetOptionRow(
+                            label = if (state.qualityLabel.isNotBlank() && state.qualityLabel != "Auto") {
+                                "Auto (${state.qualityLabel})"
+                            } else {
+                                "Auto"
+                            },
+                            selected = state.preferredQualityCode == "auto",
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectQuality("auto")
+                                page = SettingsSheetPage.MAIN
+                            }
+                        )
+                        state.availableQualities.forEach { levelCode ->
+                            val label = PlayerTrackModels.mapQualityLabel(levelCode)
+                            val selected = state.preferredQualityCode.equals(levelCode, ignoreCase = true) ||
+                                (state.preferredQualityCode == "auto" && state.currentQualityCode.equals(levelCode, ignoreCase = true))
+                            SheetOptionRow(
+                                label = label,
+                                selected = selected,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelectQuality(levelCode)
+                                    page = SettingsSheetPage.MAIN
+                                }
+                            )
+                        }
+                        if (!state.qualityMismatchHint.isNullOrBlank()) {
+                            Text(
+                                text = state.qualityMismatchHint,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+
                     SettingsSheetPage.SPEED -> {
                         SheetSubpageHeader(title = "Playback speed", onBack = { page = SettingsSheetPage.MAIN })
-                        SPEED_OPTIONS.forEach { spd ->
-                            val selected = state.playbackSpeed == spd
+                        state.availableSpeeds.forEach { spd ->
+                            val selected = kotlin.math.abs(state.playbackSpeed - spd) < 0.01f
                             SheetOptionRow(
-                                label = if (spd == 1.0f) "Normal (1x)" else "${spd}x",
+                                label = if (spd == 1.0f) "Normal" else "${spd}x",
                                 selected = selected,
                                 onClick = {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -215,19 +294,171 @@ fun PlayerSettingsSheet(
                         }
                     }
 
+                    SettingsSheetPage.CAPTIONS -> {
+                        SheetSubpageHeader(title = "Captions", onBack = { page = SettingsSheetPage.MAIN })
+                        SheetOptionRow(
+                            label = "Off",
+                            selected = !state.captionsEnabled,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectCaptionTrack(null)
+                                page = SettingsSheetPage.MAIN
+                            }
+                        )
+                        state.captionTracks.forEach { track ->
+                            val selected = state.captionsEnabled &&
+                                state.activeCaptionTrack?.languageCode.equals(track.languageCode, ignoreCase = true)
+                            SheetOptionRow(
+                                label = track.label,
+                                selected = selected,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelectCaptionTrack(track)
+                                    page = SettingsSheetPage.MAIN
+                                }
+                            )
+                        }
+                        if (state.translationLanguages.isNotEmpty()) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 6.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                            SheetSettingRow(
+                                icon = Icons.Outlined.Translate,
+                                label = "Auto-translate",
+                                trailingValue = state.activeTranslationLanguage?.languageName ?: "Off",
+                                showChevron = true,
+                                onClick = {
+                                    translateQuery = ""
+                                    page = SettingsSheetPage.AUTO_TRANSLATE
+                                }
+                            )
+                        }
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 6.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(Icons.Outlined.FormatSize, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Text("Caption size", style = MaterialTheme.typography.titleSmall)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 20.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CAPTION_SIZES.forEach { (sizeCode, label) ->
+                                FilterChip(
+                                    selected = state.captionFontSize == sizeCode,
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSelectCaptionFontSize(sizeCode)
+                                    },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                    }
+
+                    SettingsSheetPage.AUTO_TRANSLATE -> {
+                        SheetSubpageHeader(title = "Auto-translate", onBack = { page = SettingsSheetPage.CAPTIONS })
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                if (translateQuery.isEmpty()) {
+                                    Text(
+                                        "Search language",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                BasicTextField(
+                                    value = translateQuery,
+                                    onValueChange = { translateQuery = it },
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                        val filtered = remember(state.translationLanguages, translateQuery) {
+                            val q = translateQuery.trim()
+                            if (q.isEmpty()) state.translationLanguages
+                            else state.translationLanguages.filter {
+                                it.languageName.contains(q, ignoreCase = true) ||
+                                    it.languageCode.contains(q, ignoreCase = true)
+                            }
+                        }
+                        SheetOptionRow(
+                            label = "Off",
+                            selected = state.activeTranslationLanguage == null,
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectTranslationLanguage(null)
+                                page = SettingsSheetPage.CAPTIONS
+                            }
+                        )
+                        filtered.forEach { lang ->
+                            SheetOptionRow(
+                                label = lang.languageName,
+                                selected = state.activeTranslationLanguage?.languageCode.equals(lang.languageCode, ignoreCase = true),
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelectTranslationLanguage(lang)
+                                    page = SettingsSheetPage.CAPTIONS
+                                }
+                            )
+                        }
+                    }
+
                     SettingsSheetPage.SLEEP -> {
                         SheetSubpageHeader(title = "Sleep timer", onBack = { page = SettingsSheetPage.MAIN })
                         SLEEP_OPTIONS.forEach { (mins, label) ->
-                            val selected = (mins == 0 && state.sleepTimerMinutesRemaining == 0) ||
-                                (mins > 0 && state.sleepTimerMinutesRemaining > 0 &&
-                                    state.sleepTimerMinutesRemaining <= mins)
+                            val selected = when {
+                                mins == 0 -> !state.sleepEndOfVideo && state.sleepTimerMinutesRemaining == 0
+                                mins < 0 -> state.sleepEndOfVideo
+                                else -> !state.sleepEndOfVideo && state.sleepTimerMinutesRemaining in 1..mins
+                            }
                             SheetOptionRow(
                                 label = label,
                                 selected = selected,
                                 onClick = {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onSelectSleepTimer(mins)
-                                    onShowToast(if (mins > 0) "Sleep timer set for $mins min" else "Sleep timer off")
+                                    val msg = when {
+                                        mins < 0 -> "Playback will pause at end of video"
+                                        mins > 0 -> "Sleep timer set for $mins min"
+                                        else -> "Sleep timer off"
+                                    }
+                                    onShowToast(msg)
                                     page = SettingsSheetPage.MAIN
                                 }
                             )
@@ -283,13 +514,15 @@ private fun SheetSettingRow(
     label: String,
     trailingValue: String?,
     showChevron: Boolean,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clickable(onClick = onClick)
+            .alpha(if (enabled) 1f else 0.45f)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)

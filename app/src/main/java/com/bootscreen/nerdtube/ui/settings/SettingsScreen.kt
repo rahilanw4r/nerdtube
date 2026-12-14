@@ -2,19 +2,29 @@ package com.bootscreen.nerdtube.ui.settings
 
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,21 +38,27 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil.Coil
+import coil.annotation.ExperimentalCoilApi
 import com.bootscreen.nerdtube.BuildConfig
 import com.bootscreen.nerdtube.data.AppPreferences
 import com.bootscreen.nerdtube.data.CatalogueRepository
 import com.bootscreen.nerdtube.data.NerdTubeDao
 import com.bootscreen.nerdtube.data.ThemeMode
+import com.bootscreen.nerdtube.player.PlayerTrackModels
 import com.bootscreen.nerdtube.ui.components.LiquidGlassPillButton
 import com.bootscreen.nerdtube.ui.home.YtChip
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val SEEK_INTERVALS = listOf(5, 10, 15, 30)
-private val SPEED_CHOICES = listOf(1.0f, 1.25f, 1.5f, 2.0f)
+private val SPEED_CHOICES = PlayerTrackModels.ALL_SPEED_OPTIONS
 
+@OptIn(ExperimentalCoilApi::class)
 @Composable
 fun SettingsScreen(
     dao: NerdTubeDao,
@@ -56,6 +72,7 @@ fun SettingsScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     dynamicColors: Boolean,
     onDynamicColorsChange: (Boolean) -> Unit,
+    onOpenDeveloper: () -> Unit,
     onShowToast: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -172,11 +189,14 @@ fun SettingsScreen(
             )
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Default speed", style = MaterialTheme.typography.bodyMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     SPEED_CHOICES.forEach { spd ->
                         YtChip(
-                            label = "${spd}x",
-                            selected = preferredSpeed == spd,
+                            label = if (spd == 1.0f) "Normal" else "${spd}x",
+                            selected = kotlin.math.abs(preferredSpeed - spd) < 0.01f,
                             onClick = { preferredSpeed = spd; preferences.preferredSpeed = spd }
                         )
                     }
@@ -257,8 +277,14 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 LiquidGlassPillButton(onClick = {
-                    Coil.imageLoader(context).memoryCache?.clear()
-                    onShowToast("Thumbnail cache cleared")
+                    scope.launch {
+                        val loader = Coil.imageLoader(context)
+                        loader.memoryCache?.clear()
+                        withContext(Dispatchers.IO) {
+                            loader.diskCache?.clear()
+                        }
+                        onShowToast("Thumbnail cache cleared")
+                    }
                 }) { Text("Clear thumbnail cache", style = MaterialTheme.typography.labelLarge) }
 
                 LiquidGlassPillButton(onClick = {
@@ -270,10 +296,62 @@ fun SettingsScreen(
         }
 
         item {
+            SectionHeader("Developer & Support")
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenDeveloper)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surface),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Outlined.Person,
+                            contentDescription = "Developer",
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Developer", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "Creator & Developer · @RahilAnw4r",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = "Open Creator & Developer",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            HorizontalDivider(
+                modifier = Modifier.padding(top = 6.dp),
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outline
+            )
+        }
+
+        item {
             SectionHeader("About")
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text("NerdTube ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
                 Text(
@@ -282,10 +360,32 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    "Privacy-first, account-free educational video discovery. No ads, no Shorts, no cloud tracking.",
+                    "Catalogue metadata powered by HackerTube (ODC-By 1.0). Not affiliated with HackerTube, Hacker News, YouTube or Google.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Text(
+                    "Licence: MIT Open Source",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { openHttpsExternal(context, DeveloperLinks.PRIVACY_POLICY) }
+                        .padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Privacy Policy", style = MaterialTheme.typography.bodyMedium)
+                    Icon(
+                        Icons.AutoMirrored.Outlined.OpenInNew,
+                        contentDescription = "Open Privacy Policy",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }

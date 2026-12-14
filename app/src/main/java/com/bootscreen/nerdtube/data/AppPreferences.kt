@@ -47,6 +47,18 @@ class AppPreferences(context: Context) {
         get() = prefs.getFloat(KEY_PREFERRED_SPEED, 1.0f)
         set(value) { prefs.edit { putFloat(KEY_PREFERRED_SPEED, value) } }
 
+    var preferredQuality: String
+        get() = prefs.getString(KEY_PREFERRED_QUALITY, "auto") ?: "auto"
+        set(value) { prefs.edit { putString(KEY_PREFERRED_QUALITY, value) } }
+
+    var preferredCaptionLanguage: String
+        get() = prefs.getString(KEY_PREFERRED_CAPTION_LANG, "") ?: ""
+        set(value) { prefs.edit { putString(KEY_PREFERRED_CAPTION_LANG, value) } }
+
+    var captionFontSize: Int
+        get() = prefs.getInt(KEY_CAPTION_FONT_SIZE, 0)
+        set(value) { prefs.edit { putInt(KEY_CAPTION_FONT_SIZE, value.coerceIn(-1, 3)) } }
+
     var seekIntervalSeconds: Int
         get() = prefs.getInt(KEY_SEEK_INTERVAL, 10)
         set(value) { prefs.edit { putInt(KEY_SEEK_INTERVAL, value) } }
@@ -75,6 +87,9 @@ class AppPreferences(context: Context) {
         const val KEY_AUTOPLAY_NEXT = "autoplay_next"
         const val KEY_REMEMBER_POSITION = "remember_position"
         const val KEY_PREFERRED_SPEED = "preferred_speed"
+        const val KEY_PREFERRED_QUALITY = "preferred_quality"
+        const val KEY_PREFERRED_CAPTION_LANG = "preferred_caption_language"
+        const val KEY_CAPTION_FONT_SIZE = "caption_font_size"
         const val KEY_SEEK_INTERVAL = "seek_interval_seconds"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         const val KEY_PIP_ENABLED = "pip_enabled"

@@ -24,10 +24,10 @@ NerdTube is a privacy-first, account-free, online educational video discovery an
 - **Home**: Subject/preset filter chips, Continue Watching strip with progress bars, pull-to-refresh, infinite scroll, loading skeletons, and 3-dot video context menus.
 - **Explore**: Format and subject browsing with sorting (`Recommended`, `Most popular`, `Recently added`, `Most viewed`, `Upload date`).
 - **Search**: Debounced online search with local search history, suggested topics, and duration/sort filters.
-- **Video Player & Mini-Player**: App-scoped `PlayerController` with persistent Mini-Player across navigation, double-tap seek, seek bar, playback speed (`0.75x`–`2.0x`), sleep timer, fullscreen support, Picture-in-Picture (PiP), `MediaSession`, and `AudioFocus`.
-- **Queue**: Play next, add to queue, reorder, remove, clear, shuffle, repeat one/all, and autoplay next.
+- **Video Player & Mini-Player**: App-scoped `PlayerController` with persistent Mini-Player across all screens (including Search and Settings), finger-tracking swipe-to-minimize / swipe-to-fullscreen gestures, double-tap seek, buffered + played seek bar, unified `PlayerSettingsSheet` (best-effort quality picker, full `0.25x`–`2.0x` playback speed, captions with auto-translate and font size, loop video, sleep timer, copy URL), Picture-in-Picture (auto-enter on Home on API 31+ with RemoteActions), and `MediaSession`.
+- **Queue**: Play next, add to queue, reorder, remove, clear, shuffle, repeat one/all, and autoplay next (playing the first related video when the queue ends).
 - **Library & Learning Stats**: Local Learning Playlists (create, rename, delete, reorder, play all, shuffle), Watch later, Liked videos, History (search & clear), and local Watch Statistics.
-- **Settings**: Appearance (`System`, `Light`, `Dark`, `AMOLED`, `Dynamic colors`, `Compact interface`, `Video frame thumbnails`), Playback (`Autoplay`, `Remember position`, `Keep screen on`, `PiP`, `Default speed`, `Seek interval`), Privacy (`Pause watch/search history`, clear actions, reset hidden recommendations), and Storage (`Clear thumbnail/metadata cache`).
+- **Settings & Developer**: Appearance (`System`, `Light`, `Dark`, `AMOLED`, `Dynamic colors`, `Compact interface`, `Video frame thumbnails`), Playback (`Autoplay`, `Remember position`, `Keep screen on`, `PiP`, `Default speed`, `Seek interval`), Privacy (`Pause watch/search history`, clear actions, reset hidden recommendations), Storage (`Clear thumbnail/metadata cache` including Coil memory & disk cache), and **Creator & Developer** (`@RahilAnw4r`, BootScreen Labs, GitHub, Buy Me a Coffee, Privacy Policy).
 
 ## Build & test
 
