@@ -39,12 +39,20 @@ function video(row: VideoRow): Record<string, unknown> {
     if (!value) return fallback;
     try { return JSON.parse(value); } catch { return fallback; }
   };
+  const hn = parse(row.hn_json, {}) as Record<string, unknown>;
+  const normalizedHn = {
+    ...hn,
+    mentions: row.hn_mentions,
+    recommenders: row.hn_recommenders,
+    first_year: row.hn_first_year ?? hn.first_year ?? hn.first ?? null,
+    last_year: row.hn_last_year ?? hn.last_year ?? hn.last ?? null,
+  };
   return {
     vid: row.vid, url: row.url, title: row.title, channel: row.channel,
     summary: row.summary, why_hn: row.why_hn, content_type: row.content_type,
     level: row.level, shelf_life: row.shelf_life, primary_topic: row.primary_topic,
     tags: parse(row.tags_json, []), categories: parse(row.categories_json, []),
-    quote: parse(row.quote_json, null), hn: parse(row.hn_json, {}),
+    quote: parse(row.quote_json, null), hn: normalizedHn,
     duration_s: 0, score: row.score,
   };
 }
