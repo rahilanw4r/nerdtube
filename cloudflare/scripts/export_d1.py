@@ -62,6 +62,13 @@ def export(archive_path: Path, output_dir: Path, max_statements: int = 250) -> d
     if output_dir.exists():
         shutil.rmtree(output_dir)
     writer = ChunkWriter(output_dir, max_statements)
+    # Make repeated imports deterministic and safe: clear dependent tables before parent rows.
+    for statement in (
+        "DELETE FROM mention_search", "DELETE FROM video_search",
+        "DELETE FROM related_videos", "DELETE FROM mentions",
+        "DELETE FROM videos", "DELETE FROM catalogue_meta",
+    ):
+        writer.add(statement)
     video_ids: set[str] = set()
     videos = mentions = related = 0
     with zipfile.ZipFile(archive_path) as archive:
@@ -82,7 +89,8 @@ def export(archive_path: Path, output_dir: Path, max_statements: int = 250) -> d
                 compact(quote) if quote is not None else None, compact(hn),
                 int(hn.get("mentions", 0)), int(hn.get("recommenders", 0)),
                 int(hn.get("rec_months", 0)), int(hn.get("strong_recs", 0)),
-                hn.get("first_year"), hn.get("last_year"), float(obj.get("score", 0)),
+                hn.get("first_year", hn.get("first")), hn.get("last_year", hn.get("last")),
+                float(obj.get("score", 0)),
             ]
             writer.add("INSERT OR REPLACE INTO videos VALUES (" + ",".join(map(sql, values)) + ")")
             search_values = [vid, obj.get("title", ""), obj.get("channel", ""),
@@ -122,8 +130,10 @@ def export(archive_path: Path, output_dir: Path, max_statements: int = 250) -> d
                        ("related_count", related), ("source", "HackerTube export")):
         writer.add("INSERT OR REPLACE INTO catalogue_meta(key,value) VALUES (" + sql(key) + "," + sql(value) + ")")
     files = writer.finish()
-    return {"videos": videos, "mentions": mentions, "related_edges": related,
-            "sql_files": len(files), "output_dir": str(output_dir)}
+    manifest = {"videos": videos, "mentions": mentions, "related_edges": related,
+                "sql_files": len(files), "source_archive": archive_path.name}
+    (output_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\\n", encoding="utf-8")
+    return {**manifest, "output_dir": str(output_dir)}
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Export the pinned HackerTube archive into D1 SQL chunks.")
