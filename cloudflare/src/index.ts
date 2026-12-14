@@ -95,13 +95,18 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
 
   if (path === "/v1/home") {
-    const limit = boundedInt(url.searchParams.get("limit"), 12, 1, MAX_LIMIT);
-    const [picks, hidden, discussed] = await Promise.all([
-      rows(env.DB, SELECT_VIDEO + " WHERE shelf_life != 'news' AND hn_recommenders > 0 ORDER BY score DESC, vid LIMIT ?", [limit]),
+    const limit = boundedInt(url.searchParams.get("limit"), 20, 1, MAX_LIMIT);
+    const offset = boundedInt(url.searchParams.get("offset"), 0, 0, 1_000_000);
+    const [feed, picks, hidden, discussed] = await Promise.all([
+      rows(env.DB, SELECT_VIDEO + " WHERE shelf_life != 'news' ORDER BY score DESC, vid LIMIT ? OFFSET ?", [limit + 1, offset]),
+      rows(env.DB, SELECT_VIDEO + " WHERE shelf_life != 'news' AND hn_recommenders > 0 ORDER BY score DESC, vid LIMIT ?", [12]),
       rows(env.DB, SELECT_VIDEO + " WHERE shelf_life != 'news' AND hn_recommenders BETWEEN 1 AND 5 ORDER BY score DESC, vid LIMIT 8"),
       rows(env.DB, SELECT_VIDEO + " WHERE shelf_life != 'news' ORDER BY hn_mentions DESC, score DESC, vid LIMIT 8"),
     ]);
-    return json({ picks: picks.map(video), hidden_gems: hidden.map(video), most_discussed: discussed.map(video) });
+    return json({
+      feed: feed.slice(0, limit).map(video), limit, offset, has_more: feed.length > limit,
+      picks: picks.map(video), hidden_gems: hidden.map(video), most_discussed: discussed.map(video)
+    });
   }
 
   if (path === "/v1/videos") {
