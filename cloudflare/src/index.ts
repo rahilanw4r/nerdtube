@@ -138,15 +138,13 @@ async function route(request: Request, env: Env): Promise<Response> {
     const offset = boundedInt(url.searchParams.get("offset"), 0, 0, 1_000_000);
     const match = [...new Set(terms)].slice(0,12).map(t => '"' + t.replaceAll('"','""') + '"*').join(" AND ");
     const found = await rows(env.DB, `
-      WITH hits AS (
+      WITH ranked AS (
         SELECT vid, bm25(video_search) AS rank FROM video_search WHERE video_search MATCH ?
-        UNION ALL
-        SELECT vid, bm25(mention_search) AS rank FROM mention_search WHERE mention_search MATCH ?
-      ), ranked AS (SELECT vid, MIN(rank) AS rank FROM hits GROUP BY vid)
+      )
       ${SELECT_VIDEO} INNER JOIN ranked ON ranked.vid = videos.vid
       WHERE videos.shelf_life != 'news'
       ORDER BY ranked.rank ASC, videos.score DESC, videos.vid LIMIT ? OFFSET ?`,
-      [match,match,limit+1,offset]);
+      [match,limit+1,offset]);
     return json({ items: found.slice(0,limit).map(video), limit, offset, has_more: found.length > limit });
   }
 
