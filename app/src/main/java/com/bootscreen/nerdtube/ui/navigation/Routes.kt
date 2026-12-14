@@ -7,4 +7,3 @@ import kotlinx.serialization.Serializable
 @Serializable data object SearchRoute
 @Serializable data object LibraryRoute
 @Serializable data object SettingsRoute
-@Serializable data class DetailRoute(val vid: String)

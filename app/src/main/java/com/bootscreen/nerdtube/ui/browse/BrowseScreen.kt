@@ -1,5 +1,6 @@
 package com.bootscreen.nerdtube.ui.browse
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,10 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -37,6 +36,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bootscreen.nerdtube.data.CatalogueRepository
+import com.bootscreen.nerdtube.data.NerdTubeDao
+import com.bootscreen.nerdtube.ui.components.EmptyStateView
+import com.bootscreen.nerdtube.ui.components.ErrorStateView
+import com.bootscreen.nerdtube.ui.components.LoadingFeedSkeleton
+import com.bootscreen.nerdtube.ui.components.VideoCardActions
 import com.bootscreen.nerdtube.ui.components.VideoRow
 import com.bootscreen.nerdtube.ui.home.YtChip
 
@@ -49,13 +53,32 @@ private val SORT_OPTIONS = listOf(
 )
 
 @Composable
-fun BrowseScreen(repository: CatalogueRepository, onVideoClick: (String) -> Unit) {
+fun BrowseScreen(
+    repository: CatalogueRepository,
+    dao: NerdTubeDao,
+    hiddenRefreshKey: Int,
+    actions: VideoCardActions
+) {
     val vm: BrowseViewModel = viewModel(factory = BrowseViewModel.factory(repository))
     var sortMenu by remember { mutableStateOf(false) }
+    var hiddenIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var progressMap by remember { mutableStateOf<Map<String, Float>>(emptyMap()) }
+
+    LaunchedEffect(dao, hiddenRefreshKey, vm.videos.size) {
+        hiddenIds = runCatching { dao.hiddenVideoIds().toSet() }.getOrDefault(emptySet())
+        progressMap = runCatching {
+            dao.allLibraryEntries().associate { it.vid to it.progressFraction }
+        }.getOrDefault(emptyMap())
+    }
+
+    val visibleVideos = remember(vm.videos, hiddenIds) {
+        vm.videos.filterNot { it.vid in hiddenIds }
+    }
+
     val sortLabel = SORT_OPTIONS.firstOrNull { it.first == vm.sort }?.second ?: "Recommended"
     val hasActiveFilters = vm.type.isNotEmpty() || vm.topicId.isNotEmpty() || vm.sort.isNotEmpty()
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -80,7 +103,7 @@ fun BrowseScreen(repository: CatalogueRepository, onVideoClick: (String) -> Unit
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                YtChip("All topics", vm.topicId.isEmpty()) { vm.selectTopic("") }
+                YtChip("All subjects", vm.topicId.isEmpty()) { vm.selectTopic("") }
                 vm.topics.forEach { topic ->
                     YtChip(topic.name, vm.topicId == topic.id) { vm.selectTopic(topic.id) }
                 }
@@ -114,54 +137,39 @@ fun BrowseScreen(repository: CatalogueRepository, onVideoClick: (String) -> Unit
         }
 
         when {
-            vm.loading && vm.videos.isEmpty() -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(strokeWidth = 2.5.dp, modifier = Modifier.size(32.dp))
-                }
+            vm.loading && visibleVideos.isEmpty() -> {
+                LoadingFeedSkeleton(count = 3)
             }
-            vm.error != null && vm.videos.isEmpty() -> {
-                Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text("Unable to load catalogue", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            vm.error.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Button(onClick = { vm.retry() }, shape = RoundedCornerShape(50)) {
-                            Text("Retry")
-                        }
-                    }
-                }
+            vm.error != null && visibleVideos.isEmpty() -> {
+                ErrorStateView(
+                    title = "Unable to load catalogue",
+                    message = vm.error.orEmpty(),
+                    onRetry = { vm.retry() }
+                )
             }
-            vm.videos.isEmpty() -> {
-                Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text("No matching videos", style = MaterialTheme.typography.titleMedium)
-                        if (hasActiveFilters) {
-                            Button(onClick = { vm.clearFilters() }, shape = RoundedCornerShape(50)) {
-                                Text("Clear filters")
-                            }
-                        }
-                    }
-                }
+            visibleVideos.isEmpty() -> {
+                EmptyStateView(
+                    title = "No matching videos",
+                    subtitle = "Try clearing one of your subject or format filters.",
+                    actionLabel = if (hasActiveFilters) "Clear filters" else null,
+                    onAction = if (hasActiveFilters) ({ vm.clearFilters() }) else null
+                )
             }
             else -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
-                    itemsIndexed(vm.videos, key = { _, v -> v.vid }) { index, video ->
-                        if (index >= vm.videos.size - 4 && vm.hasMore && !vm.loadingMore) {
-                            LaunchedEffect(vm.videos.size) { vm.loadMore() }
+                    itemsIndexed(visibleVideos, key = { _, v -> v.vid }) { index, video ->
+                        if (index >= visibleVideos.size - 4 && vm.hasMore && !vm.loadingMore) {
+                            LaunchedEffect(visibleVideos.size) { vm.loadMore() }
                         }
-                        VideoRow(video) { onVideoClick(video.vid) }
+                        VideoRow(
+                            video = video,
+                            progressFraction = progressMap[video.vid] ?: 0f,
+                            actions = actions,
+                            onClick = { actions.onPlay(video) }
+                        )
                     }
                     if (vm.loadingMore) {
                         item {

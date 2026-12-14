@@ -1,14 +1,18 @@
 package com.bootscreen.nerdtube.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,6 +54,12 @@ private val DarkColors = darkColorScheme(
     onSurfaceVariant = DarkMuted,
     outline = DarkDivider,
     outlineVariant = DarkDivider
+)
+
+private val AmoledColors = DarkColors.copy(
+    background = Color.Black,
+    surface = Color(0xFF0B0D12),
+    surfaceVariant = Color(0xFF181B22)
 )
 
 private val NerdShapes = Shapes(
@@ -113,15 +123,28 @@ private val NerdTypography = Typography().let { base ->
 @Composable
 fun NerdTubeTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
+    dynamicColors: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val darkTheme = when (themeMode) {
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        ThemeMode.DARK -> true
+    val systemDark = isSystemInDarkTheme()
+    val useDark = when (themeMode) {
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.DARK, ThemeMode.AMOLED -> true
         ThemeMode.LIGHT -> false
     }
+    val context = LocalContext.current
+    val scheme = when {
+        dynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            val dynamic = if (useDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            if (themeMode == ThemeMode.AMOLED) dynamic.copy(background = Color.Black) else dynamic
+        }
+        themeMode == ThemeMode.AMOLED -> AmoledColors
+        useDark -> DarkColors
+        else -> LightColors
+    }
+
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = scheme,
         typography = NerdTypography,
         shapes = NerdShapes,
         content = content

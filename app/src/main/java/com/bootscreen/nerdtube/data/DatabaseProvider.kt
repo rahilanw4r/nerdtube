@@ -15,7 +15,7 @@ object DatabaseProvider {
                 "nerdtube_library.db"
             )
                 .setDriver(BundledSQLiteDriver())
-                .addMigrations(NerdTubeDatabase.MIGRATION_2_3, NerdTubeDatabase.MIGRATION_3_4)
+                .addMigrations(NerdTubeDatabase.MIGRATION_3_4, NerdTubeDatabase.MIGRATION_4_5)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
                 .also { instance = it }

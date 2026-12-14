@@ -1,6 +1,8 @@
 package com.bootscreen.nerdtube.ui.settings
 
+import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -25,8 +28,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import coil.Coil
 import com.bootscreen.nerdtube.BuildConfig
+import com.bootscreen.nerdtube.data.AppPreferences
 import com.bootscreen.nerdtube.data.CatalogueRepository
 import com.bootscreen.nerdtube.data.NerdTubeDao
 import com.bootscreen.nerdtube.data.ThemeMode
@@ -34,45 +40,61 @@ import com.bootscreen.nerdtube.ui.components.LiquidGlassPillButton
 import com.bootscreen.nerdtube.ui.home.YtChip
 import kotlinx.coroutines.launch
 
+private val SEEK_INTERVALS = listOf(5, 10, 15, 30)
+private val SPEED_CHOICES = listOf(1.0f, 1.25f, 1.5f, 2.0f)
+
 @Composable
 fun SettingsScreen(
     dao: NerdTubeDao,
     repository: CatalogueRepository,
+    preferences: AppPreferences,
     middleFrameThumbnails: Boolean,
     onMiddleFrameThumbnailsChange: (Boolean) -> Unit,
     compactFeed: Boolean,
     onCompactFeedChange: (Boolean) -> Unit,
-    autoplay: Boolean,
-    onAutoplayChange: (Boolean) -> Unit,
     themeMode: ThemeMode,
-    onThemeModeChange: (ThemeMode) -> Unit
+    onThemeModeChange: (ThemeMode) -> Unit,
+    dynamicColors: Boolean,
+    onDynamicColorsChange: (Boolean) -> Unit,
+    onShowToast: (String) -> Unit
 ) {
-    var historyCount by remember { mutableIntStateOf(0) }
-    var showClearDialog by remember { mutableStateOf(false) }
-    var statusMessage by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    var historyCount by remember { mutableIntStateOf(0) }
+    var autoplayNext by remember { mutableStateOf(preferences.autoplayNext) }
+    var rememberPosition by remember { mutableStateOf(preferences.rememberPosition) }
+    var keepScreenOn by remember { mutableStateOf(preferences.keepScreenOn) }
+    var pipEnabled by remember { mutableStateOf(preferences.pipEnabled) }
+    var preferredSpeed by remember { mutableStateOf(preferences.preferredSpeed) }
+    var seekInterval by remember { mutableIntStateOf(preferences.seekIntervalSeconds) }
+    var pauseWatchHistory by remember { mutableStateOf(preferences.pauseWatchHistory) }
+    var pauseSearchHistory by remember { mutableStateOf(preferences.pauseSearchHistory) }
+    var showClearAllDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(dao) {
         historyCount = runCatching { dao.historyCount() }.getOrDefault(0)
     }
 
-    if (showClearDialog) {
+    if (showClearAllDialog) {
         AlertDialog(
-            onDismissRequest = { showClearDialog = false },
-            title = { Text("Clear watch history?") },
-            text = { Text("Liked videos and saved items remain in your Library.") },
+            onDismissRequest = { showClearAllDialog = false },
+            title = { Text("Clear all personal data?") },
+            text = { Text("This deletes your watch history, search history, liked videos, Watch later list, and hidden preferences.") },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
-                        runCatching { dao.clearHistory() }.onSuccess {
-                            historyCount = 0
-                            statusMessage = "Watch history cleared."
-                            showClearDialog = false
+                        runCatching {
+                            dao.clearAllLibrary()
+                            dao.clearSearchHistory()
                         }
+                        historyCount = 0
+                        showClearAllDialog = false
+                        onShowToast("All personal data cleared")
                     }
-                }) { Text("Clear") }
+                }) { Text("Clear all") }
             },
-            dismissButton = { TextButton(onClick = { showClearDialog = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { showClearAllDialog = false }) { Text("Cancel") } }
         )
     }
 
@@ -85,7 +107,10 @@ fun SettingsScreen(
         item {
             SectionHeader("Appearance")
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 ThemeMode.entries.forEach { mode ->
@@ -96,15 +121,23 @@ fun SettingsScreen(
                     )
                 }
             }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                SettingsToggleRow(
+                    title = "Dynamic colors",
+                    subtitle = "Adapt accent colors to your wallpaper",
+                    checked = dynamicColors,
+                    onCheckedChange = onDynamicColorsChange
+                )
+            }
             SettingsToggleRow(
-                title = "Compact feed",
-                subtitle = "Show smaller horizontal cards on Home",
+                title = "Compact interface",
+                subtitle = "Use smaller horizontal cards on Home",
                 checked = compactFeed,
                 onCheckedChange = onCompactFeedChange
             )
             SettingsToggleRow(
                 title = "Video frame thumbnails",
-                subtitle = "Use a frame from inside each video",
+                subtitle = "Show a still from inside each video",
                 checked = middleFrameThumbnails,
                 onCheckedChange = onMiddleFrameThumbnailsChange
             )
@@ -114,71 +147,124 @@ fun SettingsScreen(
         item {
             SectionHeader("Playback")
             SettingsToggleRow(
-                title = "Autoplay on open",
-                subtitle = "Start playing automatically when opening a video",
-                checked = autoplay,
-                onCheckedChange = onAutoplayChange
+                title = "Autoplay next video",
+                subtitle = "Automatically play the next video in queue",
+                checked = autoplayNext,
+                onCheckedChange = { autoplayNext = it; preferences.autoplayNext = it }
             )
+            SettingsToggleRow(
+                title = "Remember playback position",
+                subtitle = "Resume videos where you left off",
+                checked = rememberPosition,
+                onCheckedChange = { rememberPosition = it; preferences.rememberPosition = it }
+            )
+            SettingsToggleRow(
+                title = "Keep screen on",
+                subtitle = "Prevent screen timeout while watching",
+                checked = keepScreenOn,
+                onCheckedChange = { keepScreenOn = it; preferences.keepScreenOn = it }
+            )
+            SettingsToggleRow(
+                title = "Picture-in-Picture",
+                subtitle = "Continue watching in a small window when leaving the app",
+                checked = pipEnabled,
+                onCheckedChange = { pipEnabled = it; preferences.pipEnabled = it }
+            )
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Default speed", style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SPEED_CHOICES.forEach { spd ->
+                        YtChip(
+                            label = "${spd}x",
+                            selected = preferredSpeed == spd,
+                            onClick = { preferredSpeed = spd; preferences.preferredSpeed = spd }
+                        )
+                    }
+                }
+            }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Double-tap seek interval", style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SEEK_INTERVALS.forEach { secs ->
+                        YtChip(
+                            label = "${secs}s",
+                            selected = seekInterval == secs,
+                            onClick = { seekInterval = secs; preferences.seekIntervalSeconds = secs }
+                        )
+                    }
+                }
+            }
             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
         }
 
         item {
-            SectionHeader("Storage & privacy")
+            SectionHeader("Privacy")
+            SettingsToggleRow(
+                title = "Pause watch history",
+                subtitle = "Stop recording watched videos and playback positions",
+                checked = pauseWatchHistory,
+                onCheckedChange = { pauseWatchHistory = it; preferences.pauseWatchHistory = it }
+            )
+            SettingsToggleRow(
+                title = "Pause search history",
+                subtitle = "Stop saving local search queries",
+                checked = pauseSearchHistory,
+                onCheckedChange = { pauseSearchHistory = it; preferences.pauseSearchHistory = it }
+            )
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    "Likes, saved videos, and watch history stay on this device ($historyCount watched).",
+                    "All personal data stays on this device ($historyCount watched).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LiquidGlassPillButton(
-                        onClick = { if (historyCount > 0) showClearDialog = true }
-                    ) {
-                        Text("Clear history", style = MaterialTheme.typography.labelLarge)
-                    }
-                    LiquidGlassPillButton(
-                        onClick = {
-                            repository.clearCache()
-                            statusMessage = "Feed cache cleared."
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LiquidGlassPillButton(onClick = {
+                        scope.launch {
+                            dao.clearHistory()
+                            historyCount = 0
+                            onShowToast("Watch history cleared")
                         }
-                    ) {
-                        Text("Refresh cache", style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LiquidGlassPillButton(
-                        onClick = {
-                            scope.launch {
-                                runCatching { dao.clearLikes() }.onSuccess {
-                                    statusMessage = "Liked videos cleared."
-                                }
-                            }
+                    }) { Text("Clear watch history", style = MaterialTheme.typography.labelLarge) }
+
+                    LiquidGlassPillButton(onClick = {
+                        scope.launch {
+                            dao.clearSearchHistory()
+                            onShowToast("Search history cleared")
                         }
-                    ) {
-                        Text("Clear likes", style = MaterialTheme.typography.labelLarge)
-                    }
-                    LiquidGlassPillButton(
-                        onClick = {
-                            scope.launch {
-                                runCatching { dao.clearWatchLater() }.onSuccess {
-                                    statusMessage = "Saved downloads cleared."
-                                }
-                            }
+                    }) { Text("Clear search history", style = MaterialTheme.typography.labelLarge) }
+
+                    LiquidGlassPillButton(onClick = {
+                        scope.launch {
+                            dao.resetHiddenRecommendations()
+                            onShowToast("Hidden recommendations restored")
                         }
-                    ) {
-                        Text("Clear saved", style = MaterialTheme.typography.labelLarge)
-                    }
+                    }) { Text("Reset hidden", style = MaterialTheme.typography.labelLarge) }
                 }
-                if (statusMessage != null) {
-                    Text(
-                        statusMessage.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
+                LiquidGlassPillButton(onClick = { showClearAllDialog = true }) {
+                    Text("Clear all personal data", style = MaterialTheme.typography.labelLarge)
                 }
+            }
+            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+        }
+
+        item {
+            SectionHeader("Storage")
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                LiquidGlassPillButton(onClick = {
+                    Coil.imageLoader(context).memoryCache?.clear()
+                    onShowToast("Thumbnail cache cleared")
+                }) { Text("Clear thumbnail cache", style = MaterialTheme.typography.labelLarge) }
+
+                LiquidGlassPillButton(onClick = {
+                    repository.clearCache()
+                    onShowToast("Metadata cache cleared")
+                }) { Text("Clear metadata cache", style = MaterialTheme.typography.labelLarge) }
             }
             HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
         }
@@ -191,7 +277,12 @@ fun SettingsScreen(
             ) {
                 Text("NerdTube ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "Curated long-form video discovery. No ads, no Shorts, no tracking.",
+                    "Discover. Watch. Learn. Organize.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "Privacy-first, account-free educational video discovery. No ads, no Shorts, no cloud tracking.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -7,17 +7,29 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,14 +43,28 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.bootscreen.nerdtube.R
 import com.bootscreen.nerdtube.data.VideoItem
+import com.bootscreen.nerdtube.data.formatDuration
+import com.bootscreen.nerdtube.data.formatPublishedYear
+import com.bootscreen.nerdtube.data.formatViews
 import com.bootscreen.nerdtube.data.thumbnailUrl
 
-/**
- * Clean, edge-to-edge YouTube mobile feed item:
- * full-bleed 16:9 thumbnail, optional duration pill, channel avatar, 2-line title, 1-line metadata.
- */
+data class VideoCardActions(
+    val onPlay: (VideoItem) -> Unit,
+    val onPlayNext: ((VideoItem) -> Unit)? = null,
+    val onAddToQueue: ((VideoItem) -> Unit)? = null,
+    val onWatchLater: ((VideoItem) -> Unit)? = null,
+    val onAddToPlaylist: ((VideoItem) -> Unit)? = null,
+    val onShare: ((VideoItem) -> Unit)? = null,
+    val onHideRecommendation: ((VideoItem) -> Unit)? = null
+)
+
 @Composable
-fun VideoRow(video: VideoItem, onClick: () -> Unit = {}) {
+fun VideoRow(
+    video: VideoItem,
+    progressFraction: Float = 0f,
+    actions: VideoCardActions? = null,
+    onClick: () -> Unit = {}
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -46,6 +72,7 @@ fun VideoRow(video: VideoItem, onClick: () -> Unit = {}) {
     ) {
         VideoThumbnailBox(
             video = video,
+            progressFraction = progressFraction,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f),
@@ -54,7 +81,7 @@ fun VideoRow(video: VideoItem, onClick: () -> Unit = {}) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 18.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top
         ) {
@@ -84,16 +111,18 @@ fun VideoRow(video: VideoItem, onClick: () -> Unit = {}) {
                     )
                 }
             }
+            if (actions != null) {
+                VideoContextMenuButton(video = video, actions = actions)
+            }
         }
     }
 }
 
-/**
- * Compact horizontal YouTube row for "Up next" and dense lists.
- */
 @Composable
 fun CompactVideoRow(
     video: VideoItem,
+    progressFraction: Float = 0f,
+    actions: VideoCardActions? = null,
     onClick: () -> Unit,
     trailing: (@Composable () -> Unit)? = null
 ) {
@@ -101,12 +130,13 @@ fun CompactVideoRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top
     ) {
         VideoThumbnailBox(
             video = video,
+            progressFraction = progressFraction,
             modifier = Modifier
                 .width(152.dp)
                 .aspectRatio(16f / 9f)
@@ -133,17 +163,82 @@ fun CompactVideoRow(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            if (video.hnRecommenders > 0) {
+            val sub = listOfNotNull(
+                formatViews(video.views).takeIf { it.isNotEmpty() },
+                formatPublishedYear(video.published).takeIf { it.isNotEmpty() },
+                video.primaryTopic.takeIf { it.isNotBlank() }
+            ).take(2).joinToString(" · ")
+            if (sub.isNotEmpty()) {
                 Text(
-                    text = "${video.hnRecommenders} picks",
+                    text = sub,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
         if (trailing != null) {
             trailing()
+        } else if (actions != null) {
+            VideoContextMenuButton(video = video, actions = actions)
+        }
+    }
+}
+
+@Composable
+fun VideoContextMenuButton(video: VideoItem, actions: VideoCardActions) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }, modifier = Modifier.size(36.dp)) {
+            Icon(
+                imageVector = Icons.Outlined.MoreVert,
+                contentDescription = "More options",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text("Play") },
+                onClick = { expanded = false; actions.onPlay(video) }
+            )
+            actions.onPlayNext?.let { fn ->
+                DropdownMenuItem(
+                    text = { Text("Play next") },
+                    onClick = { expanded = false; fn(video) }
+                )
+            }
+            actions.onAddToQueue?.let { fn ->
+                DropdownMenuItem(
+                    text = { Text("Add to queue") },
+                    onClick = { expanded = false; fn(video) }
+                )
+            }
+            actions.onWatchLater?.let { fn ->
+                DropdownMenuItem(
+                    text = { Text("Watch later") },
+                    onClick = { expanded = false; fn(video) }
+                )
+            }
+            actions.onAddToPlaylist?.let { fn ->
+                DropdownMenuItem(
+                    text = { Text("Add to playlist") },
+                    onClick = { expanded = false; fn(video) }
+                )
+            }
+            actions.onShare?.let { fn ->
+                DropdownMenuItem(
+                    text = { Text("Share") },
+                    onClick = { expanded = false; fn(video) }
+                )
+            }
+            actions.onHideRecommendation?.let { fn ->
+                DropdownMenuItem(
+                    text = { Text("Hide recommendation") },
+                    onClick = { expanded = false; fn(video) }
+                )
+            }
         }
     }
 }
@@ -169,6 +264,7 @@ fun ChannelAvatar(name: String, modifier: Modifier = Modifier) {
 fun VideoThumbnailBox(
     video: VideoItem,
     modifier: Modifier = Modifier,
+    progressFraction: Float = 0f,
     showDuration: Boolean = true
 ) {
     val context = LocalContext.current
@@ -189,7 +285,7 @@ fun VideoThumbnailBox(
             Surface(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(6.dp),
+                    .padding(bottom = if (progressFraction > 0f) 8.dp else 6.dp, end = 6.dp),
                 shape = RoundedCornerShape(4.dp),
                 color = Color(0xCC0F0F0F)
             ) {
@@ -201,23 +297,29 @@ fun VideoThumbnailBox(
                 )
             }
         }
+        if (progressFraction > 0f) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(Color.White.copy(alpha = 0.25f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progressFraction.coerceIn(0f, 1f))
+                        .fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+            }
+        }
     }
 }
 
 private fun buildMetadataLine(video: VideoItem): String =
     listOfNotNull(
         video.channel.takeIf { it.isNotBlank() },
-        video.hnRecommenders.takeIf { it > 0 }?.let { "$it picks" },
+        formatViews(video.views).takeIf { it.isNotEmpty() },
+        formatPublishedYear(video.published).takeIf { it.isNotEmpty() },
         video.primaryTopic.takeIf { it.isNotBlank() }
     ).joinToString(" · ")
-
-private fun formatDuration(totalSeconds: Int): String {
-    val hours = totalSeconds / 3600
-    val minutes = (totalSeconds % 3600) / 60
-    val seconds = totalSeconds % 60
-    return if (hours > 0) {
-        "%d:%02d:%02d".format(hours, minutes, seconds)
-    } else {
-        "%d:%02d".format(minutes, seconds)
-    }
-}

@@ -11,9 +11,11 @@ data class VideoQuote(
 
 data class VideoItem(
     val vid: String,
-    val url: String = "",
+    val url: String = "https://www.youtube.com/watch?v=$vid",
     val title: String = "",
     val channel: String = "",
+    val published: String = "",
+    val views: Long = 0L,
     val summary: String = "",
     val whyHn: String = "",
     val contentType: String = "",
@@ -69,12 +71,6 @@ data class CatalogueMetaResponse(
     val recommendersCount: Int = 0
 )
 
-data class HomeShelves(
-    val picks: List<VideoItem> = emptyList(),
-    val mostRecommended: List<VideoItem> = emptyList(),
-    val recent: List<VideoItem> = emptyList()
-)
-
 @Serializable
 internal data class HackerTubeQuoteDto(
     val text: String? = null,
@@ -95,6 +91,8 @@ internal data class HackerTubeVideoDto(
     val vid: String,
     val title: String = "",
     val channel: String = "",
+    val published: String = "",
+    val views: Long = 0L,
     val summary: String = "",
     @SerialName("why_hn") val whyHn: String = "",
     @SerialName("content_type") val contentType: String = "",
@@ -112,6 +110,8 @@ internal data class HackerTubeVideoDto(
         url = "https://www.youtube.com/watch?v=$vid",
         title = title,
         channel = channel,
+        published = published,
+        views = views,
         summary = summary,
         whyHn = whyHn,
         contentType = contentType,
@@ -178,3 +178,30 @@ internal data class HackerTubeStatsDto(
     val comments: Int = 0,
     val recommenders: Int = 0
 )
+
+fun formatDuration(totalSeconds: Int): String {
+    if (totalSeconds <= 0) return ""
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0) {
+        "%d:%02d:%02d".format(hours, minutes, seconds)
+    } else {
+        "%d:%02d".format(minutes, seconds)
+    }
+}
+
+fun formatViews(views: Long): String {
+    if (views <= 0L) return ""
+    return when {
+        views >= 1_000_000L -> "%.1fM views".format(views / 1_000_000.0).replace(".0M", "M")
+        views >= 1_000L -> "${views / 1_000L}K views"
+        else -> "$views views"
+    }
+}
+
+fun formatPublishedYear(published: String): String {
+    if (published.length < 4) return ""
+    val year = published.take(4)
+    return if (year.all { it.isDigit() }) year else ""
+}
