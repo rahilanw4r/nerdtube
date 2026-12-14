@@ -247,35 +247,29 @@ fun PlayerSettingsSheet(
                             } else {
                                 "Auto"
                             },
-                            selected = state.preferredQualityCode == "auto",
+                            selected = true,
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onSelectQuality("auto")
                                 page = SettingsSheetPage.MAIN
                             }
                         )
-                        state.availableQualities.forEach { levelCode ->
-                            val label = PlayerTrackModels.mapQualityLabel(levelCode)
-                            val selected = state.preferredQualityCode.equals(levelCode, ignoreCase = true) ||
-                                (state.preferredQualityCode == "auto" && state.currentQualityCode.equals(levelCode, ignoreCase = true))
-                            SheetOptionRow(
-                                label = label,
-                                selected = selected,
-                                onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelectQuality(levelCode)
-                                    page = SettingsSheetPage.MAIN
-                                }
-                            )
-                        }
-                        if (!state.qualityMismatchHint.isNullOrBlank()) {
-                            Text(
-                                text = state.qualityMismatchHint,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
-                            )
-                        }
+                        Text(
+                            text = "YouTube automatically adjusts video quality based on your connection, device and the video. Manual resolution selection isn't supported in this embedded player.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+                        )
+                        SheetSettingRow(
+                            icon = Icons.AutoMirrored.Outlined.OpenInNew,
+                            label = "Change quality in YouTube",
+                            trailingValue = null,
+                            showChevron = true,
+                            onClick = {
+                                onOpenInYouTube()
+                                onDismiss()
+                            }
+                        )
                     }
 
                     SettingsSheetPage.SPEED -> {

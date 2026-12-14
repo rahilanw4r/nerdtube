@@ -112,7 +112,6 @@ class PlayerController(
     private var lastSavedSecond = -10
     private var sleepTimerJob: Job? = null
     private var readyTimeoutJob: Job? = null
-    private var qualityVerifyJob: Job? = null
     private var relatedVideoLookup: (suspend (String) -> List<VideoItem>)? = null
     private var autoAppliedCaptionsForVid: String? = null
     private var autoAppliedQualityForVid: String? = null
@@ -375,7 +374,6 @@ class PlayerController(
     fun closePlayer() {
         pause()
         sleepTimerJob?.cancel()
-        qualityVerifyJob?.cancel()
         _state.update {
             it.copy(
                 currentVideo = null,
@@ -426,41 +424,15 @@ class PlayerController(
         _state.update { it.copy(loopVideo = enabled) }
     }
 
+    /**
+     * The YouTube IFrame Player API no longer supports manual quality selection.
+     * Persist Auto only; never reload a video pretending that a requested resolution
+     * can be forced. YouTube selects stream quality for the current connection/device.
+     */
     fun setQuality(levelCode: String) {
-        val normalized = levelCode.trim().ifEmpty { "auto" }
-        preferences.preferredQuality = normalized
-        qualityVerifyJob?.cancel()
+        preferences.preferredQuality = "auto"
         _state.update {
-            it.copy(
-                preferredQualityCode = normalized,
-                qualityMismatchHint = null
-            )
-        }
-        if (normalized == "auto") {
-            evalJs("if (window.ntPlayer && window.ntPlayer.setPlaybackQualityRange) window.ntPlayer.setPlaybackQualityRange('default', 'highres');")
-            return
-        }
-        evalJs("if (window.ntPlayer && window.ntPlayer.setPlaybackQualityRange) window.ntPlayer.setPlaybackQualityRange('$normalized', '$normalized');")
-        val vid = _state.value.currentVideo?.vid ?: return
-        qualityVerifyJob = scope.launch {
-            delay(1500L)
-            val currentState = _state.value
-            if (currentState.currentVideo?.vid != vid || currentState.preferredQualityCode != normalized) return@launch
-            if (!currentState.currentQualityCode.equals(normalized, ignoreCase = true)) {
-                val curSec = currentState.positionSeconds
-                evalJs("if (window.ntReloadWithQuality) window.ntReloadWithQuality('$vid', $curSec, '$normalized', ${currentState.playbackSpeed});")
-                delay(2000L)
-                val afterReload = _state.value
-                if (afterReload.currentVideo?.vid == vid &&
-                    afterReload.preferredQualityCode == normalized &&
-                    !afterReload.currentQualityCode.equals(normalized, ignoreCase = true) &&
-                    afterReload.qualityLabel.isNotBlank()
-                ) {
-                    _state.update {
-                        it.copy(qualityMismatchHint = "YouTube chose ${afterReload.qualityLabel} for this video")
-                    }
-                }
-            }
+            it.copy(preferredQualityCode = "auto", qualityMismatchHint = null)
         }
     }
 
@@ -561,7 +533,6 @@ class PlayerController(
     fun release() {
         sleepTimerJob?.cancel()
         readyTimeoutJob?.cancel()
-        qualityVerifyJob?.cancel()
         mediaSession.release()
         webView?.destroy()
         webView = null
@@ -569,7 +540,6 @@ class PlayerController(
 
     private fun loadIntoPlayer(video: VideoItem) {
         readyTimeoutJob?.cancel()
-        qualityVerifyJob?.cancel()
         autoAppliedCaptionsForVid = null
         autoAppliedQualityForVid = null
         if (!video.vid.matches(Regex("^[A-Za-z0-9_-]{11}$"))) {
