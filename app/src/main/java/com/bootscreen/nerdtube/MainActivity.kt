@@ -8,7 +8,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,7 +26,9 @@ import com.bootscreen.nerdtube.data.DatabaseProvider
 import com.bootscreen.nerdtube.data.ThemeMode
 import com.bootscreen.nerdtube.player.PlayerController
 import com.bootscreen.nerdtube.ui.NerdTubeApp
+import com.bootscreen.nerdtube.ui.NerdTubeLaunchSplash
 import com.bootscreen.nerdtube.ui.theme.NerdTubeTheme
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
 
@@ -40,6 +48,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var themeMode by remember { mutableStateOf(preferences.themeMode) }
             var dynamicColors by remember { mutableStateOf(preferences.dynamicColors) }
+            var showBrandSplash by remember { mutableStateOf(true) }
             val systemDark = isSystemInDarkTheme()
             val useDarkBars = when (themeMode) {
                 ThemeMode.SYSTEM -> systemDark
@@ -59,24 +68,39 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
             }
 
+            LaunchedEffect(Unit) {
+                delay(1_250)
+                showBrandSplash = false
+            }
+
             NerdTubeTheme(themeMode = themeMode, dynamicColors = dynamicColors) {
-                NerdTubeApp(
-                    preferences = preferences,
-                    dao = dao,
-                    playerController = playerController,
-                    inPipMode = inPipMode,
-                    themeMode = themeMode,
-                    onThemeModeChange = {
-                        themeMode = it
-                        preferences.themeMode = it
-                    },
-                    dynamicColors = dynamicColors,
-                    onDynamicColorsChange = {
-                        dynamicColors = it
-                        preferences.dynamicColors = it
-                    },
-                    onEnterPip = { enterPipIfPossible() }
-                )
+                Box(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
+                    NerdTubeApp(
+                        preferences = preferences,
+                        dao = dao,
+                        playerController = playerController,
+                        inPipMode = inPipMode,
+                        themeMode = themeMode,
+                        onThemeModeChange = {
+                            themeMode = it
+                            preferences.themeMode = it
+                        },
+                        dynamicColors = dynamicColors,
+                        onDynamicColorsChange = {
+                            dynamicColors = it
+                            preferences.dynamicColors = it
+                        },
+                        onEnterPip = { enterPipIfPossible() }
+                    )
+
+                    AnimatedVisibility(
+                        visible = showBrandSplash,
+                        enter = fadeIn(animationSpec = tween(260)),
+                        exit = fadeOut(animationSpec = tween(360))
+                    ) {
+                        NerdTubeLaunchSplash()
+                    }
+                }
             }
         }
     }
