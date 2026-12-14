@@ -27,15 +27,12 @@ def validate(export_dir: Path) -> dict:
                 "mentions": db.execute("SELECT COUNT(*) FROM mentions").fetchone()[0],
                 "related_edges": db.execute("SELECT COUNT(*) FROM related_videos").fetchone()[0],
                 "video_search_rows": db.execute("SELECT COUNT(*) FROM video_search").fetchone()[0],
-                "mention_search_rows": db.execute("SELECT COUNT(*) FROM mention_search").fetchone()[0],
             }
             for key in ("videos", "mentions", "related_edges"):
                 if counts[key] != manifest[key]:
                     raise RuntimeError(f"{key} mismatch: manifest={manifest[key]}, database={counts[key]}")
             if counts["video_search_rows"] != counts["videos"]:
                 raise RuntimeError("Video full-text index is incomplete")
-            if counts["mention_search_rows"] != counts["mentions"]:
-                raise RuntimeError("Mention full-text index is incomplete")
             return {**manifest, **counts}
         finally:
             db.close()

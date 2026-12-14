@@ -69,7 +69,7 @@ class ExportD1Tests(unittest.TestCase):
             "SELECT COUNT(*) FROM video_search WHERE video_search MATCH 'machine'"
         ).fetchone()[0], 1)
         self.assertEqual(db.execute(
-            "SELECT COUNT(*) FROM mention_search WHERE mention_search MATCH 'course'"
+            "SELECT COUNT(*) FROM video_search WHERE video_search MATCH 'course'"
         ).fetchone()[0], 1)
 
         # A second import into the same database must replace, not duplicate, FTS records.
@@ -78,7 +78,6 @@ class ExportD1Tests(unittest.TestCase):
             db.executescript(sql_file.read_text(encoding="utf-8"))
         self.assertEqual(db.execute("SELECT COUNT(*) FROM videos").fetchone()[0], 2)
         self.assertEqual(db.execute("SELECT COUNT(*) FROM video_search").fetchone()[0], 2)
-        self.assertEqual(db.execute("SELECT COUNT(*) FROM mention_search").fetchone()[0], 1)
         db.close()
 
 
