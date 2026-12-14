@@ -87,7 +87,7 @@ class HomeViewModel(private val repository: CatalogueRepository) : ViewModel() {
         job = viewModelScope.launch {
             try {
                 val page = if (currentSort.isBlank() && currentArea.isBlank()) {
-                    repository.home(limit = PAGE_SIZE, offset = 0)
+                    repository.home(limit = PAGE_SIZE, offset = offset)
                 } else repository.browse(
                     sort = currentSort,
                     area = currentArea,
