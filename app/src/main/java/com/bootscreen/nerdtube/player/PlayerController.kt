@@ -50,7 +50,8 @@ data class PlayerUiState(
     val shuffleEnabled: Boolean = false,
     val sleepTimerMinutesRemaining: Int = 0,
     val errorMessage: String? = null,
-    val isPlayerExpanded: Boolean = false
+    val isPlayerExpanded: Boolean = false,
+    val isUsingWebFallback: Boolean = false
 )
 
 /**
@@ -107,7 +108,6 @@ class PlayerController(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
             setBackgroundColor(android.graphics.Color.BLACK)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -452,6 +452,7 @@ class PlayerController(
                 playerReady = false
                 pendingVid = video.vid
                 pendingStartSeconds = startAt
+                _state.update { it.copy(isUsingWebFallback = false) }
                 mainHandler.post {
                     webView?.loadDataWithBaseURL(
                         "https://nerdtube-api.rahilanw4r.workers.dev",
@@ -582,7 +583,7 @@ class PlayerController(
         readyTimeoutJob?.cancel()
         usingFallback = true
         playerReady = false
-        _state.update { it.copy(errorMessage = null, isBuffering = false) }
+        _state.update { it.copy(errorMessage = null, isBuffering = false, isUsingWebFallback = true) }
         mainHandler.post {
             webView?.loadUrl("https://m.youtube.com/watch?v=$vid")
         }
@@ -611,9 +612,12 @@ class PlayerController(
                 height: '100%',
                 playerVars: {
                   playsinline: 1,
+                  controls: 0,
+                  fs: 0,
                   rel: 0,
                   modestbranding: 1,
-                  fs: 1,
+                  iv_load_policy: 3,
+                  disablekb: 1,
                   enablejsapi: 1,
                   origin: 'https://nerdtube-api.rahilanw4r.workers.dev',
                   widget_referrer: 'https://nerdtube-api.rahilanw4r.workers.dev/'
@@ -628,7 +632,7 @@ class PlayerController(
                           var dur = Math.floor(ntPlayer.getDuration() || 0);
                           NerdPlayerBridge.onProgress(cur, dur);
                         }
-                      }, 1000);
+                      }, 500);
                     }
                   },
                   onStateChange: function(e) {
