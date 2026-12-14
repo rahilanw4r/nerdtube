@@ -48,6 +48,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -449,12 +450,11 @@ fun NerdTubeApp(
                 val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
                 val fullscreenView by playerController.fullscreenView.collectAsStateWithLifecycle()
                 val webViewModifier = when {
-                    fullscreenView != null || playerState.errorMessage != null -> Modifier.size(1.dp)
-                    playerState.isPlayerExpanded && (inPipMode || isLandscape) -> Modifier.fillMaxSize()
+                    playerState.errorMessage != null -> Modifier.size(1.dp)
+                    playerState.isPlayerExpanded && (fullscreenView != null || inPipMode || isLandscape) -> Modifier.fillMaxSize()
                     playerState.isPlayerExpanded -> Modifier
                         .align(Alignment.TopCenter)
                         .statusBarsPadding()
-                        .padding(top = 44.dp)
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
                     else -> Modifier.align(Alignment.BottomStart).size(1.dp)
@@ -477,6 +477,32 @@ fun NerdTubeApp(
                         },
                         modifier = Modifier.fillMaxSize()
                     )
+                }
+
+                if (playerState.isPlayerExpanded && fullscreenView != null) {
+                    val activeFsView = fullscreenView!!
+                    Box(Modifier.fillMaxSize().background(Color.Black)) {
+                        key(activeFsView) {
+                            AndroidView(
+                                factory = { ctx ->
+                                    android.widget.FrameLayout(ctx).apply {
+                                        (activeFsView.parent as? ViewGroup)?.removeView(activeFsView)
+                                        addView(
+                                            activeFsView,
+                                            ViewGroup.LayoutParams(
+                                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                                ViewGroup.LayoutParams.MATCH_PARENT
+                                            )
+                                        )
+                                    }
+                                },
+                                onRelease = { container ->
+                                    (container as? ViewGroup)?.removeAllViews()
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
                 }
             }
         }

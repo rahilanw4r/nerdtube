@@ -128,7 +128,6 @@ class PlayerController(
                 }
 
                 override fun onHideCustomView() {
-                    customViewCallback?.onCustomViewHidden()
                     customViewCallback = null
                     _fullscreenView.value = null
                 }

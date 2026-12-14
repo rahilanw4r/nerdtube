@@ -4,9 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
-import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.FrameLayout
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -22,7 +20,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -34,28 +31,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -76,7 +64,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -94,10 +81,6 @@ import com.bootscreen.nerdtube.ui.components.LiquidGlassPillButton
 import com.bootscreen.nerdtube.ui.components.VideoCardActions
 import kotlinx.coroutines.launch
 
-private val SPEED_OPTIONS = listOf(0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
-private val SLEEP_OPTIONS = listOf(0 to "Off", 15 to "15 min", 30 to "30 min", 45 to "45 min", 60 to "60 min")
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetailScreen(
     repository: CatalogueRepository,
@@ -126,7 +109,6 @@ fun DetailScreen(
     var isLiked by remember(vid) { mutableStateOf(false) }
     var isWatchLater by remember(vid) { mutableStateOf(false) }
     var descriptionExpanded by remember(vid) { mutableStateOf(false) }
-    var showPlayerSettingsSheet by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val isFullscreen = fullscreenView != null || isLandscape || inPipMode
@@ -191,137 +173,13 @@ fun DetailScreen(
         isWatchLater = saved?.watchLaterAt != null
     }
 
-    if (fullscreenView != null) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            AndroidView(
-                factory = { ctx ->
-                    FrameLayout(ctx).apply {
-                        fullscreenView?.let { v ->
-                            (v.parent as? ViewGroup)?.removeView(v)
-                            addView(
-                                v,
-                                ViewGroup.LayoutParams(
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                    ViewGroup.LayoutParams.MATCH_PARENT
-                                )
-                            )
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxSize()
-            )
-        }
+    if (isFullscreen) {
+        // SharedWebView / fullscreenView in NerdTubeApp fills the entire screen in landscape/PiP.
+        Box(Modifier.fillMaxSize().background(Color.Transparent))
         return
     }
 
     val item = detailVideo ?: current
-
-    if (showPlayerSettingsSheet) {
-        ModalBottomSheet(onDismissRequest = { showPlayerSettingsSheet = false }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 24.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(Icons.Outlined.Speed, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text("Playback speed", style = MaterialTheme.typography.titleSmall)
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SPEED_OPTIONS.forEach { spd ->
-                        FilterChip(
-                            selected = playerState.playbackSpeed == spd,
-                            onClick = { playerController.setPlaybackSpeed(spd) },
-                            label = { Text("${spd}x") }
-                        )
-                    }
-                }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), thickness = 0.5.dp)
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(Icons.Outlined.Bedtime, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text("Sleep timer", style = MaterialTheme.typography.titleSmall)
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    SLEEP_OPTIONS.forEach { (mins, label) ->
-                        FilterChip(
-                            selected = (mins == 0 && playerState.sleepTimerMinutesRemaining == 0) ||
-                                (mins > 0 && playerState.sleepTimerMinutesRemaining > 0 &&
-                                    playerState.sleepTimerMinutesRemaining <= mins),
-                            onClick = {
-                                playerController.setSleepTimer(mins)
-                                onShowToast(if (mins > 0) "Sleep timer set for $mins min" else "Sleep timer off")
-                            },
-                            label = { Text(label) }
-                        )
-                    }
-                }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), thickness = 0.5.dp)
-
-                ListItem(
-                    headlineContent = { Text("Playback queue (${playerState.queue.size})") },
-                    leadingContent = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null) },
-                    modifier = Modifier.clickable {
-                        showPlayerSettingsSheet = false
-                        onOpenQueue()
-                    }
-                )
-
-                if (preferences.pipEnabled) {
-                    ListItem(
-                        headlineContent = { Text("Picture-in-picture") },
-                        leadingContent = { Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = null) },
-                        modifier = Modifier.clickable {
-                            showPlayerSettingsSheet = false
-                            onEnterPip()
-                        }
-                    )
-                }
-
-                ListItem(
-                    headlineContent = { Text("Open in YouTube") },
-                    supportingContent = { Text("Watch with native app captions & quality") },
-                    leadingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null) },
-                    modifier = Modifier.clickable {
-                        showPlayerSettingsSheet = false
-                        openExternal(context, "https://www.youtube.com/watch?v=$vid")
-                    }
-                )
-            }
-        }
-    }
-
-    if (isFullscreen) {
-        // SharedWebView in NerdTubeApp fills the entire screen in landscape/PiP.
-        Box(Modifier.fillMaxSize().background(Color.Transparent))
-        return
-    }
 
     Column(
         Modifier
@@ -329,61 +187,6 @@ fun DetailScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
     ) {
-        // Clean 44.dp header bar above the video (zero overlap with YouTube's CC/Gear/Title)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(44.dp)
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onCollapse, modifier = Modifier.size(38.dp)) {
-                Icon(
-                    Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = "Minimize player",
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            Text(
-                text = item.channel.ifBlank { "Now playing" },
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
-            )
-            IconButton(onClick = { playerController.previous() }, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", modifier = Modifier.size(20.dp))
-            }
-            IconButton(onClick = { playerController.next() }, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Rounded.SkipNext, contentDescription = "Next", modifier = Modifier.size(20.dp))
-            }
-            IconButton(onClick = onOpenQueue, modifier = Modifier.size(36.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.QueueMusic,
-                    contentDescription = "Queue",
-                    modifier = Modifier.size(19.dp)
-                )
-            }
-            if (preferences.pipEnabled) {
-                IconButton(onClick = onEnterPip, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        Icons.Outlined.PictureInPictureAlt,
-                        contentDescription = "Picture in picture",
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-            IconButton(onClick = { showPlayerSettingsSheet = true }, modifier = Modifier.size(36.dp)) {
-                Icon(
-                    Icons.Outlined.Settings,
-                    contentDescription = "Player settings",
-                    modifier = Modifier.size(19.dp)
-                )
-            }
-        }
-
         // 16:9 slot where NerdTubeApp's SharedWebView sits (or error overlay if embed fails)
         Box(
             modifier = Modifier
@@ -427,10 +230,27 @@ fun DetailScreen(
         ) {
             item {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(item.title, style = MaterialTheme.typography.headlineSmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            item.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = onCollapse, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = "Minimize player",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
 
                     val subline = listOfNotNull(
                         item.contentType.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() },
@@ -508,12 +328,7 @@ fun DetailScreen(
                             Text(if (isWatchLater) "Saved" else "Watch later", style = MaterialTheme.typography.labelLarge)
                         }
 
-                        LiquidGlassPillButton(
-                            onClick = {
-                                playerController.addToQueue(item)
-                                onShowToast("Added to queue")
-                            }
-                        ) {
+                        LiquidGlassPillButton(onClick = onOpenQueue) {
                             Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null, modifier = Modifier.size(16.dp))
                             Text("Queue", style = MaterialTheme.typography.labelLarge)
                         }
@@ -521,6 +336,13 @@ fun DetailScreen(
                         LiquidGlassPillButton(onClick = { onAddToPlaylist(item) }) {
                             Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null, modifier = Modifier.size(16.dp))
                             Text("Playlist", style = MaterialTheme.typography.labelLarge)
+                        }
+
+                        if (preferences.pipEnabled) {
+                            LiquidGlassPillButton(onClick = onEnterPip) {
+                                Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Text("PiP", style = MaterialTheme.typography.labelLarge)
+                            }
                         }
 
                         LiquidGlassPillButton(
