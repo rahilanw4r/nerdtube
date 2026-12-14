@@ -153,9 +153,24 @@ fun PlayerSettingsSheet(
             ) {
                 when (activePage) {
                     SettingsSheetPage.MAIN -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("Settings", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                text = state.currentVideo?.title.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
                         val qualityTrailing = when {
                             state.preferredQualityCode == "auto" && state.qualityLabel.isNotBlank() && state.qualityLabel != "Auto" ->
-                                "Auto (${state.qualityLabel})"
+                                "Auto · YouTube: ${state.qualityLabel}"
                             state.qualityLabel.isNotBlank() -> state.qualityLabel
                             else -> "Auto"
                         }
