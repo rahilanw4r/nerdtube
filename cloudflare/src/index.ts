@@ -49,9 +49,9 @@ function video(row: VideoRow): Record<string, unknown> {
   };
 }
 
-const SELECT_VIDEO = `SELECT vid,url,title,channel,summary,why_hn,content_type,level,
-  shelf_life,primary_topic,tags_json,categories_json,quote_json,hn_json,hn_mentions,
-  hn_recommenders,hn_rec_months,hn_strong_recs,hn_first_year,hn_last_year,score FROM videos`;
+const SELECT_VIDEO = `SELECT videos.vid,videos.url,videos.title,videos.channel,videos.summary,videos.why_hn,videos.content_type,videos.level,
+  videos.shelf_life,videos.primary_topic,videos.tags_json,videos.categories_json,videos.quote_json,videos.hn_json,videos.hn_mentions,
+  videos.hn_recommenders,videos.hn_rec_months,videos.hn_strong_recs,videos.hn_first_year,videos.hn_last_year,videos.score FROM videos`;
 
 async function rows(db: D1Database, sql: string, values: unknown[] = []): Promise<VideoRow[]> {
   const result = await db.prepare(sql).bind(...values).all<VideoRow>();
@@ -98,8 +98,9 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (path === "/v1/videos") {
     const type = url.searchParams.get("type") ?? "";
-    const topic = url.searchParams.get("topic") ?? "";
-    const sort = url.searchParams.get("sort") ?? "recommended";
+    const topic = url.searchParams.get("topic") ?? url.searchParams.get("area") ?? "";
+    const requestedSort = url.searchParams.get("sort") ?? "recommended";
+    const sort = requestedSort === "hn" ? "discussed" : requestedSort;
     const limit = boundedInt(url.searchParams.get("limit"), 30, 1, MAX_LIMIT);
     const offset = boundedInt(url.searchParams.get("offset"), 0, 0, 1_000_000);
     const orderBy: Record<string,string> = {
