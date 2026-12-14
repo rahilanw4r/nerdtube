@@ -86,7 +86,9 @@ class HomeViewModel(private val repository: CatalogueRepository) : ViewModel() {
         val offset = videos.size
         job = viewModelScope.launch {
             try {
-                val page = repository.browse(
+                val page = if (currentSort.isBlank() && currentArea.isBlank()) {
+                    repository.home(limit = PAGE_SIZE, offset = 0)
+                } else repository.browse(
                     sort = currentSort,
                     area = currentArea,
                     limit = PAGE_SIZE,

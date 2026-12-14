@@ -17,6 +17,9 @@ class CatalogueRepository(private val api: NerdTubeApiClient) {
     suspend fun categories(): CategoriesResponse =
         cachedCategories ?: api.categories().also { cachedCategories = it }
 
+    suspend fun home(limit: Int = 20, offset: Int = 0): VideoPageResponse =
+        api.home(limit = limit, offset = offset)
+
     suspend fun browse(
         type: String = "",
         area: String = "",

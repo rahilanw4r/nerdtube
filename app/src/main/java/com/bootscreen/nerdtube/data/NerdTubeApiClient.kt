@@ -28,6 +28,16 @@ class NerdTubeApiClient {
         )
     }
 
+    suspend fun home(limit: Int = 20, offset: Int = 0): VideoPageResponse {
+        val page: NerdTubeHomeDto = getJson(
+            "/v1/home?limit=${limit.coerceIn(1, 50)}&offset=${offset.coerceAtLeast(0)}"
+        )
+        return VideoPageResponse(
+            items = page.feed.map { it.toVideoItem() },
+            hasMore = page.hasMore
+        )
+    }
+
     suspend fun list(
         type: String = "",
         area: String = "",

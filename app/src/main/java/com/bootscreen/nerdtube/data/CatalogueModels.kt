@@ -77,6 +77,12 @@ internal data class NerdTubeVideoPageDto(
 internal data class NerdTubeRelatedDto(val items: List<HackerTubeVideoDto> = emptyList())
 
 @Serializable
+internal data class NerdTubeHomeDto(
+    val feed: List<HackerTubeVideoDto> = emptyList(),
+    @SerialName("has_more") val hasMore: Boolean = false
+)
+
+@Serializable
 internal data class NerdTubeCategoriesDto(
     @SerialName("content_types") val contentTypes: List<String> = emptyList(),
     val topics: List<NerdTubeTopicDto> = emptyList()
