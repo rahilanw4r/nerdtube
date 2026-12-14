@@ -55,7 +55,7 @@ jobs:
           path.write_text(content.replace(placeholder, database_id), encoding="utf-8")
           PY
       - name: Apply D1 schema migrations
-        run: npx wrangler d1 migrations apply nerdtube-catalogue --remote --yes
+        run: npx wrangler d1 migrations apply nerdtube-catalogue --remote
       - name: Export and import the pinned catalogue
         if: ${{ inputs.import_catalogue }}
         run: |
