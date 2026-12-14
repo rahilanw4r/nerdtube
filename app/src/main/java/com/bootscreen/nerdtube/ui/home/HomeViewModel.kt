@@ -17,8 +17,8 @@ import kotlinx.coroutines.launch
 
 enum class HomeFeedFilter(val label: String, val sort: String = "", val area: String = "") {
     ALL("All"),
-    POPULAR("Popular", sort = "hn"),
-    RECENT("Recent", sort = "recent")
+    POPULAR("Most discussed", sort = "hn"),
+    RECENT("Recently discussed", sort = "recent")
 }
 
 class HomeViewModel(private val repository: CatalogueRepository) : ViewModel() {
