@@ -24,7 +24,7 @@ class ExportD1Tests(unittest.TestCase):
              "summary": "A guide to machine learning systems", "why_hn": "Recommended by engineers",
              "content_type": "lecture", "level": "intermediate", "shelf_life": "evergreen",
              "primary_topic": "machine-learning", "tags": ["ml", "systems"],
-             "categories": ["AI"], "hn": {"mentions": 2, "recommenders": 2,
+             "categories": [{"id": "AI", "name": "Artificial Intelligence"}], "hn": {"mentions": 2, "recommenders": 2,
              "rec_months": 1, "strong_recs": 1, "first_year": "2022", "last_year": "2025"},
              "score": 12.5},
             {"vid": "video002", "url": "https://www.youtube.com/watch?v=video002",

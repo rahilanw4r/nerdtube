@@ -19,6 +19,13 @@ def sql(value: object) -> str:
 def compact(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
+def searchable(value: object) -> str:
+    if isinstance(value, dict):
+        return " ".join(searchable(v) for v in value.values())
+    if isinstance(value, (list, tuple)):
+        return " ".join(searchable(v) for v in value)
+    return str(value) if value is not None else ""
+
 def entries(archive: zipfile.ZipFile, filename: str) -> Iterable[dict]:
     matches = [name for name in archive.namelist() if name == filename or name.endswith("/" + filename)]
     if not matches:
@@ -95,7 +102,7 @@ def export(archive_path: Path, output_dir: Path, max_statements: int = 250) -> d
             writer.add("INSERT OR REPLACE INTO videos VALUES (" + ",".join(map(sql, values)) + ")")
             search_values = [vid, obj.get("title", ""), obj.get("channel", ""),
                 obj.get("summary", ""), obj.get("why_hn", ""),
-                " ".join(obj.get("tags") or []), " ".join(obj.get("categories") or [])]
+                searchable(obj.get("tags") or []), searchable(obj.get("categories") or [])]
             writer.add("INSERT INTO video_search(vid,title,channel,summary,why_hn,tags,categories) VALUES (" +
                 ",".join(map(sql, search_values)) + ")")
             videos += 1
