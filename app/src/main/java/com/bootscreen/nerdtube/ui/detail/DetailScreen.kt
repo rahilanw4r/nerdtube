@@ -39,6 +39,9 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.ThumbUp
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -115,6 +118,7 @@ fun DetailScreen(
     var isLiked by remember(vid) { mutableStateOf(false) }
     var isWatchLater by remember(vid) { mutableStateOf(false) }
     var descriptionExpanded by remember(vid) { mutableStateOf(false) }
+    var moreActionsExpanded by remember(vid) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val isFullscreen = isFullscreenRequested || isLandscape || inPipMode
@@ -349,34 +353,49 @@ fun DetailScreen(
                                 Text("Playlist", style = MaterialTheme.typography.labelLarge)
                             }
 
-                            if (preferences.pipEnabled) {
-                                LiquidGlassPillButton(onClick = onEnterPip) {
-                                    Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Text("PiP", style = MaterialTheme.typography.labelLarge)
+                            Box {
+                                LiquidGlassPillButton(onClick = { moreActionsExpanded = true }) {
+                                    Icon(Icons.Rounded.MoreVert, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Text("More", style = MaterialTheme.typography.labelLarge)
                                 }
-                            }
-
-                            LiquidGlassPillButton(
-                                onClick = { openExternal(context, "https://www.youtube.com/watch?v=$vid") }
-                            ) {
-                                Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Text("Open in YouTube", style = MaterialTheme.typography.labelLarge)
-                            }
-
-                            LiquidGlassPillButton(
-                                onClick = {
-                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_SUBJECT, item.title)
-                                        putExtra(Intent.EXTRA_TEXT, "${item.title}\nhttps://www.youtube.com/watch?v=${item.vid}")
+                                DropdownMenu(
+                                    expanded = moreActionsExpanded,
+                                    onDismissRequest = { moreActionsExpanded = false }
+                                ) {
+                                    if (preferences.pipEnabled) {
+                                        DropdownMenuItem(
+                                            text = { Text("Picture-in-picture") },
+                                            leadingIcon = { Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = null) },
+                                            onClick = {
+                                                moreActionsExpanded = false
+                                                onEnterPip()
+                                            }
+                                        )
                                     }
-                                    runCatching {
-                                        context.startActivity(Intent.createChooser(shareIntent, "Share video"))
-                                    }
+                                    DropdownMenuItem(
+                                        text = { Text("Open in YouTube") },
+                                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null) },
+                                        onClick = {
+                                            moreActionsExpanded = false
+                                            openExternal(context, "https://www.youtube.com/watch?v=$vid")
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Share video") },
+                                        leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                                        onClick = {
+                                            moreActionsExpanded = false
+                                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_SUBJECT, item.title)
+                                                putExtra(Intent.EXTRA_TEXT, "${item.title}\nhttps://www.youtube.com/watch?v=${item.vid}")
+                                            }
+                                            runCatching {
+                                                context.startActivity(Intent.createChooser(shareIntent, "Share video"))
+                                            }
+                                        }
+                                    )
                                 }
-                            ) {
-                                Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Text("Share", style = MaterialTheme.typography.labelLarge)
                             }
                         }
 
