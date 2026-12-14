@@ -84,6 +84,7 @@ class PlayerController(
     private var pendingStartSeconds: Int = 0
     private var lastSavedSecond = -10
     private var sleepTimerJob: Job? = null
+    private var readyTimeoutJob: Job? = null
 
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var focusRequest: AudioFocusRequest? = null
@@ -412,9 +413,31 @@ class PlayerController(
     }
 
     private fun loadIntoPlayer(video: VideoItem) {
+        readyTimeoutJob?.cancel()
+        if (!video.vid.matches(Regex("^[A-Za-z0-9_-]{11}$"))) {
+            _state.update {
+                it.copy(
+                    isPlaying = false,
+                    isBuffering = false,
+                    errorMessage = "Invalid video ID."
+                )
+            }
+            return
+        }
         requestAudioFocus()
         updateMediaSessionMetadata(video)
         lastSavedSecond = -10
+        readyTimeoutJob = scope.launch {
+            delay(12_000L)
+            if (_state.value.currentVideo?.vid == video.vid && _state.value.isBuffering) {
+                _state.update {
+                    it.copy(
+                        isBuffering = false,
+                        errorMessage = "Embedded player timed out. You can open it in YouTube."
+                    )
+                }
+            }
+        }
         scope.launch {
             val savedEntry = if (preferences.rememberPosition) {
                 runCatching { dao.libraryEntry(video.vid) }.getOrNull()
@@ -512,10 +535,12 @@ class PlayerController(
             mainHandler.post {
                 when (ytState) {
                     1 -> { // PLAYING
+                        readyTimeoutJob?.cancel()
                         _state.update { it.copy(isPlaying = true, isBuffering = false, errorMessage = null) }
                         updateMediaSessionPlaybackState(true)
                     }
                     2 -> { // PAUSED
+                        readyTimeoutJob?.cancel()
                         _state.update { it.copy(isPlaying = false, isBuffering = false) }
                         updateMediaSessionPlaybackState(false)
                     }
@@ -555,6 +580,7 @@ class PlayerController(
         @JavascriptInterface
         fun onError(code: Int) {
             mainHandler.post {
+                readyTimeoutJob?.cancel()
                 _state.update {
                     it.copy(
                         isPlaying = false,

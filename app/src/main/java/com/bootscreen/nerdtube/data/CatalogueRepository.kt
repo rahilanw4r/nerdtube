@@ -2,7 +2,7 @@ package com.bootscreen.nerdtube.data
 
 import java.util.concurrent.ConcurrentHashMap
 
-/** Single online entry point for reading the HackerTube catalogue API with in-memory caching for instant navigation. */
+/** Single online entry point for reading the NerdTube Cloudflare catalogue API with in-memory caching. */
 class CatalogueRepository(private val api: NerdTubeApiClient) {
 
     private var cachedCategories: CategoriesResponse? = null
@@ -17,29 +17,36 @@ class CatalogueRepository(private val api: NerdTubeApiClient) {
     suspend fun categories(): CategoriesResponse =
         cachedCategories ?: api.categories().also { cachedCategories = it }
 
-    suspend fun home(limit: Int = 20, offset: Int = 0): VideoPageResponse =
-        api.home(limit = limit, offset = offset)
-
-    suspend fun browse(
-        type: String = "",
-        area: String = "",
-        sort: String = "",
-        limit: Int = 20,
-        offset: Int = 0
-    ): VideoPageResponse {
-        val key = "$type|$area|$sort|$limit|$offset"
+    suspend fun homeFeed(limit: Int = 20, offset: Int = 0): VideoPageResponse {
+        val key = "home|$limit|$offset"
         if (offset == 0) {
             listCache[key]?.let { return it }
         }
-        return api.list(type = type, area = area, sort = sort, limit = limit, offset = offset).also {
+        return api.home(limit = limit, offset = offset).also {
             if (offset == 0) listCache[key] = it
         }
     }
 
-    suspend fun search(query: String): List<VideoItem> {
+    suspend fun browse(
+        type: String = "",
+        topic: String = "",
+        sort: String = "recommended",
+        limit: Int = 30,
+        offset: Int = 0
+    ): VideoPageResponse {
+        val key = "browse|$type|$topic|$sort|$limit|$offset"
+        if (offset == 0) {
+            listCache[key]?.let { return it }
+        }
+        return api.browse(type = type, topic = topic, sort = sort, limit = limit, offset = offset).also {
+            if (offset == 0) listCache[key] = it
+        }
+    }
+
+    suspend fun search(query: String, limit: Int = 30, offset: Int = 0): VideoPageResponse {
         val trimmed = query.trim()
-        if (trimmed.isEmpty()) return emptyList()
-        return api.search(trimmed)
+        if (trimmed.isEmpty()) return VideoPageResponse()
+        return api.search(trimmed, limit = limit, offset = offset)
     }
 
     suspend fun videoDetail(vid: String): VideoDetailResponse =

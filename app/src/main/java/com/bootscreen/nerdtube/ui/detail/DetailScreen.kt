@@ -200,7 +200,18 @@ fun DetailScreen(
                 }
         ) {
             AndroidView(
-                factory = { playerController.getOrCreateWebView() },
+                factory = { ctx ->
+                    runCatching {
+                        playerController.getOrCreateWebView().also { wv ->
+                            (wv.parent as? ViewGroup)?.removeView(wv)
+                        }
+                    }.getOrElse {
+                        android.view.View(ctx).apply { setBackgroundColor(android.graphics.Color.BLACK) }
+                    }
+                },
+                onRelease = { view ->
+                    (view.parent as? ViewGroup)?.removeView(view)
+                },
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -378,9 +389,10 @@ fun DetailScreen(
                     Text(item.title, style = MaterialTheme.typography.headlineSmall)
 
                     val subline = listOfNotNull(
-                        formatViews(item.views).takeIf { it.isNotEmpty() },
-                        formatPublishedYear(item.published).takeIf { it.isNotEmpty() },
-                        item.contentType.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
+                        item.contentType.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() },
+                        item.level.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() },
+                        formatDuration(item.durationSeconds).takeIf { it.isNotEmpty() },
+                        item.hnRecommenders.takeIf { it > 0 }?.let { "$it picks" }
                     ).joinToString(" · ")
                     if (subline.isNotBlank()) {
                         Text(

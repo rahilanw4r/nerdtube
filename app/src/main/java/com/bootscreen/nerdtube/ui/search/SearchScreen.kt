@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -66,7 +68,7 @@ private enum class DurationFilter(val label: String) {
 
 private enum class SearchSort(val label: String) {
     RELEVANCE("Relevance"),
-    VIEWS("Most viewed"),
+    RECOMMENDATIONS("Most recommended"),
     DURATION("Longest")
 }
 
@@ -120,7 +122,7 @@ fun SearchScreen(
         }
         when (searchSort) {
             SearchSort.RELEVANCE -> durFiltered
-            SearchSort.VIEWS -> durFiltered.sortedByDescending { it.views }
+            SearchSort.RECOMMENDATIONS -> durFiltered.sortedByDescending { it.hnRecommenders }
             SearchSort.DURATION -> durFiltered.sortedByDescending { it.durationSeconds }
         }
     }
@@ -304,7 +306,10 @@ fun SearchScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
-                    items(filteredResults, key = { it.vid }) { video ->
+                    itemsIndexed(filteredResults, key = { _, v -> v.vid }) { index, video ->
+                        if (index >= filteredResults.size - 4 && vm.hasMore && !vm.loadingMore) {
+                            LaunchedEffect(filteredResults.size) { vm.loadMore() }
+                        }
                         VideoRow(
                             video = video,
                             actions = actions,
@@ -313,6 +318,16 @@ fun SearchScreen(
                                 actions.onPlay(video)
                             }
                         )
+                    }
+                    if (vm.loadingMore) {
+                        item {
+                            Box(
+                                Modifier.fillMaxWidth().padding(16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                            }
+                        }
                     }
                 }
             }

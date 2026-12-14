@@ -22,9 +22,9 @@ class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel()
         private set
     var type by mutableStateOf("")
         private set
-    var topicId by mutableStateOf("")
+    var topicName by mutableStateOf("")
         private set
-    var sort by mutableStateOf("")
+    var sort by mutableStateOf("recommended")
         private set
     var videos by mutableStateOf<List<VideoItem>>(emptyList())
         private set
@@ -58,8 +58,8 @@ class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel()
         reload()
     }
 
-    fun selectTopic(id: String) {
-        topicId = if (topicId == id) "" else id
+    fun selectTopic(name: String) {
+        topicName = if (topicName == name) "" else name
         reload()
     }
 
@@ -70,8 +70,8 @@ class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel()
 
     fun clearFilters() {
         type = ""
-        topicId = ""
-        sort = ""
+        topicName = ""
+        sort = "recommended"
         reload()
     }
 
@@ -86,7 +86,7 @@ class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel()
         val offset = videos.size
         job = viewModelScope.launch {
             try {
-                val page = repository.browse(type, topicId, sort, PAGE_SIZE, offset)
+                val page = repository.browse(type, topicName, sort, PAGE_SIZE, offset)
                 ensureActive()
                 videos = (videos + page.items).distinctBy { it.vid }
                 hasMore = page.hasMore
@@ -108,7 +108,7 @@ class BrowseViewModel(private val repository: CatalogueRepository) : ViewModel()
             loadingMore = false
             error = null
             try {
-                val page = repository.browse(type, topicId, sort, PAGE_SIZE, 0)
+                val page = repository.browse(type, topicName, sort, PAGE_SIZE, 0)
                 ensureActive()
                 videos = page.items
                 hasMore = page.hasMore

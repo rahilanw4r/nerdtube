@@ -82,23 +82,20 @@ fun HomeScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            HomeFeedFilter.entries.forEach { preset ->
-                val selected = vm.selectedChip == "preset:${preset.name}" ||
-                    (vm.selectedChip == "all" && preset == HomeFeedFilter.ALL)
+            items(HomeFeedFilter.entries, key = { "preset-${it.name}" }) { preset ->
+                val selected = vm.selectedChip == "preset:${preset.name}"
                 YtChip(
                     label = preset.label,
                     selected = selected,
                     onClick = { vm.selectPreset(preset) }
                 )
             }
-            vm.topics.forEach { topic ->
+            items(vm.topics, key = { "topic-${it.id}" }) { topic ->
                 val selected = vm.selectedChip == "topic:${topic.id}"
                 YtChip(
                     label = topic.name,
@@ -144,7 +141,7 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 16.dp)
                     ) {
-                        if (continueWatching.isNotEmpty() && vm.selectedChip == "all") {
+                        if (continueWatching.isNotEmpty() && vm.selectedChip == "preset:ALL") {
                             item(key = "continue-watching-header") {
                                 Text(
                                     text = "Continue watching",

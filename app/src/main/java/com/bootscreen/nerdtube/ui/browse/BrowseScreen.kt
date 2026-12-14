@@ -1,7 +1,6 @@
 package com.bootscreen.nerdtube.ui.browse
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,8 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,9 +45,10 @@ import com.bootscreen.nerdtube.ui.components.VideoRow
 import com.bootscreen.nerdtube.ui.home.YtChip
 
 private val SORT_OPTIONS = listOf(
-    "" to "Recommended",
-    "hn" to "Most popular",
-    "recent" to "Recently discussed"
+    "recommended" to "Recommended",
+    "discussed" to "Most discussed",
+    "recommenders" to "Most recommended",
+    "recent" to "Recent activity"
 )
 
 @Composable
@@ -74,18 +75,18 @@ fun BrowseScreen(
     }
 
     val sortLabel = SORT_OPTIONS.firstOrNull { it.first == vm.sort }?.second ?: "Recommended"
-    val hasActiveFilters = vm.type.isNotEmpty() || vm.topicId.isNotEmpty() || vm.sort.isNotEmpty()
+    val hasActiveFilters = vm.type.isNotEmpty() || vm.topicName.isNotEmpty() || vm.sort != "recommended"
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+        LazyRow(
+            Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            YtChip("All formats", vm.type.isEmpty()) { vm.selectType("") }
-            vm.types.forEach { value ->
+            item(key = "type-all") {
+                YtChip("All formats", vm.type.isEmpty()) { vm.selectType("") }
+            }
+            items(vm.types, key = { "type-$it" }) { value ->
                 YtChip(
                     label = value.replaceFirstChar { c -> c.uppercase() },
                     selected = vm.type == value,
@@ -94,16 +95,16 @@ fun BrowseScreen(
             }
         }
         if (vm.topics.isNotEmpty()) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+            LazyRow(
+                Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                YtChip("All subjects", vm.topicId.isEmpty()) { vm.selectTopic("") }
-                vm.topics.forEach { topic ->
-                    YtChip(topic.name, vm.topicId == topic.id) { vm.selectTopic(topic.id) }
+                item(key = "topic-all") {
+                    YtChip("All subjects", vm.topicName.isEmpty()) { vm.selectTopic("") }
+                }
+                items(vm.topics, key = { "topic-${it.id}" }) { topic ->
+                    YtChip(topic.name, vm.topicName == topic.name) { vm.selectTopic(topic.name) }
                 }
             }
         }

@@ -15,10 +15,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
-enum class HomeFeedFilter(val label: String, val sort: String = "", val area: String = "") {
-    ALL("All"),
-    POPULAR("Most discussed", sort = "hn"),
-    RECENT("Recently discussed", sort = "recent")
+enum class HomeFeedFilter(val label: String, val sort: String = "") {
+    ALL("All", sort = "recommended"),
+    POPULAR("Popular", sort = "recommenders"),
+    DISCUSSED("Most discussed", sort = "discussed"),
+    RECENT("Recent", sort = "recent")
 }
 
 class HomeViewModel(private val repository: CatalogueRepository) : ViewModel() {
@@ -26,7 +27,7 @@ class HomeViewModel(private val repository: CatalogueRepository) : ViewModel() {
         private set
     var topics by mutableStateOf<List<TopicCount>>(emptyList())
         private set
-    var selectedChip by mutableStateOf("all")
+    var selectedChip by mutableStateOf("preset:ALL")
         private set
     var loading by mutableStateOf(true)
         private set
@@ -37,8 +38,8 @@ class HomeViewModel(private val repository: CatalogueRepository) : ViewModel() {
     var error by mutableStateOf<String?>(null)
         private set
 
-    private var currentSort = ""
-    private var currentArea = ""
+    private var currentPreset: HomeFeedFilter? = HomeFeedFilter.ALL
+    private var currentTopic: String = ""
     private var job: Job? = null
 
     init {
@@ -58,8 +59,8 @@ class HomeViewModel(private val repository: CatalogueRepository) : ViewModel() {
         val key = "preset:${preset.name}"
         if (selectedChip == key) return
         selectedChip = key
-        currentSort = preset.sort
-        currentArea = preset.area
+        currentPreset = preset
+        currentTopic = ""
         loadFeed(reset = true)
     }
 
@@ -70,8 +71,8 @@ class HomeViewModel(private val repository: CatalogueRepository) : ViewModel() {
             return
         }
         selectedChip = key
-        currentSort = ""
-        currentArea = topic.id
+        currentPreset = null
+        currentTopic = topic.name
         loadFeed(reset = true)
     }
 
@@ -86,14 +87,16 @@ class HomeViewModel(private val repository: CatalogueRepository) : ViewModel() {
         val offset = videos.size
         job = viewModelScope.launch {
             try {
-                val page = if (currentSort.isBlank() && currentArea.isBlank()) {
-                    repository.home(limit = PAGE_SIZE, offset = offset)
-                } else repository.browse(
-                    sort = currentSort,
-                    area = currentArea,
-                    limit = PAGE_SIZE,
-                    offset = offset
-                )
+                val page = if (currentPreset == HomeFeedFilter.ALL && currentTopic.isEmpty()) {
+                    repository.homeFeed(limit = PAGE_SIZE, offset = offset)
+                } else {
+                    repository.browse(
+                        topic = currentTopic,
+                        sort = currentPreset?.sort ?: "recommended",
+                        limit = PAGE_SIZE,
+                        offset = offset
+                    )
+                }
                 ensureActive()
                 videos = (videos + page.items).distinctBy { it.vid }
                 hasMore = page.hasMore
@@ -115,12 +118,12 @@ class HomeViewModel(private val repository: CatalogueRepository) : ViewModel() {
             }
             error = null
             try {
-                val page = if (currentSort.isBlank() && currentArea.isBlank()) {
-                    repository.home(limit = PAGE_SIZE, offset = 0)
+                val page = if (currentPreset == HomeFeedFilter.ALL && currentTopic.isEmpty()) {
+                    repository.homeFeed(limit = PAGE_SIZE, offset = 0)
                 } else {
                     repository.browse(
-                        sort = currentSort,
-                        area = currentArea,
+                        topic = currentTopic,
+                        sort = currentPreset?.sort ?: "recommended",
                         limit = PAGE_SIZE,
                         offset = 0
                     )

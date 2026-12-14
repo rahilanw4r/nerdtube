@@ -26,7 +26,7 @@ import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.PlaylistPlay
+import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.AlertDialog
@@ -236,7 +236,7 @@ fun LibraryScreen(
             }
             if (activePlaylistItems.isEmpty()) {
                 EmptyStateView(
-                    icon = Icons.Outlined.PlaylistPlay,
+                    icon = Icons.AutoMirrored.Outlined.PlaylistPlay,
                     title = "Playlist is empty",
                     subtitle = "Use the 3-dot menu on any video to add it here."
                 )
@@ -379,7 +379,7 @@ fun LibraryScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Icon(Icons.Outlined.PlaylistPlay, contentDescription = null)
+                                    Icon(Icons.AutoMirrored.Outlined.PlaylistPlay, contentDescription = null)
                                     Column(Modifier.weight(1f)) {
                                         Text(pl.name, style = MaterialTheme.typography.titleSmall)
                                         if (pl.subject.isNotBlank()) {

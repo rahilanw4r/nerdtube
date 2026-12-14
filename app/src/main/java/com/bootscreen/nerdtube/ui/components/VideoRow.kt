@@ -323,5 +323,6 @@ private fun buildMetadataLine(video: VideoItem): String =
         video.channel.takeIf { it.isNotBlank() },
         formatViews(video.views).takeIf { it.isNotEmpty() },
         formatPublishedYear(video.published).takeIf { it.isNotEmpty() },
+        video.hnRecommenders.takeIf { it > 0 }?.let { "$it picks" },
         video.primaryTopic.takeIf { it.isNotBlank() }
     ).joinToString(" · ")

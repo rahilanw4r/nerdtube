@@ -22,6 +22,10 @@ class SearchViewModel(private val repository: CatalogueRepository) : ViewModel()
         private set
     var loading by mutableStateOf(false)
         private set
+    var loadingMore by mutableStateOf(false)
+        private set
+    var hasMore by mutableStateOf(false)
+        private set
     var searched by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
@@ -33,6 +37,8 @@ class SearchViewModel(private val repository: CatalogueRepository) : ViewModel()
         query = value
         job?.cancel()
         error = null
+        hasMore = false
+        loadingMore = false
         if (value.trim().isEmpty()) {
             results = emptyList()
             loading = false
@@ -43,15 +49,17 @@ class SearchViewModel(private val repository: CatalogueRepository) : ViewModel()
         job = viewModelScope.launch {
             delay(DEBOUNCE_MILLIS)
             try {
-                val found = repository.search(value)
+                val page = repository.search(value, limit = PAGE_SIZE, offset = 0)
                 ensureActive()
-                results = found
+                results = page.items
+                hasMore = page.hasMore
                 searched = true
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (err: Exception) {
                 ensureActive()
                 results = emptyList()
+                hasMore = false
                 searched = true
                 error = err.message ?: "Search request failed."
             } finally {
@@ -60,8 +68,28 @@ class SearchViewModel(private val repository: CatalogueRepository) : ViewModel()
         }
     }
 
+    fun loadMore() {
+        if (loading || loadingMore || !hasMore || query.trim().isEmpty()) return
+        loadingMore = true
+        val offset = results.size
+        job = viewModelScope.launch {
+            try {
+                val page = repository.search(query, limit = PAGE_SIZE, offset = offset)
+                ensureActive()
+                results = (results + page.items).distinctBy { it.vid }
+                hasMore = page.hasMore
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+            } finally {
+                loadingMore = false
+            }
+        }
+    }
+
     companion object {
         private const val DEBOUNCE_MILLIS = 260L
+        private const val PAGE_SIZE = 30
 
         fun factory(repository: CatalogueRepository) = viewModelFactory {
             initializer { SearchViewModel(repository) }
