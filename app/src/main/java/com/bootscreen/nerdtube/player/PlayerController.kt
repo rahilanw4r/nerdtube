@@ -80,6 +80,7 @@ class PlayerController(
 
     private var webView: WebView? = null
     private var playerReady = false
+    private var usingFallback = false
     private var pendingVid: String? = null
     private var pendingStartSeconds: Int = 0
     private var lastSavedSecond = -10
@@ -123,8 +124,6 @@ class PlayerController(
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            settings.userAgentString =
-                "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             addJavascriptInterface(PlayerJsBridge(), "NerdPlayerBridge")
@@ -159,11 +158,11 @@ class PlayerController(
                 }
             }
             loadDataWithBaseURL(
-                "https://www.youtube.com",
+                "https://nerdtube-api.rahilanw4r.workers.dev",
                 buildIframeHtml(),
                 "text/html",
                 "UTF-8",
-                "https://www.youtube.com"
+                "https://nerdtube-api.rahilanw4r.workers.dev"
             )
         }
     }
@@ -458,7 +457,21 @@ class PlayerController(
                     durationSeconds = video.durationSeconds
                 )
             }
-            if (playerReady) {
+            if (usingFallback) {
+                usingFallback = false
+                playerReady = false
+                pendingVid = video.vid
+                pendingStartSeconds = startAt
+                mainHandler.post {
+                    webView?.loadDataWithBaseURL(
+                        "https://nerdtube-api.rahilanw4r.workers.dev",
+                        buildIframeHtml(),
+                        "text/html",
+                        "UTF-8",
+                        "https://nerdtube-api.rahilanw4r.workers.dev"
+                    )
+                }
+            } else if (playerReady) {
                 evalJs("if (window.ntLoadVideo) window.ntLoadVideo('${video.vid}', $startAt, ${preferences.preferredSpeed});")
             } else {
                 pendingVid = video.vid
@@ -592,11 +605,22 @@ class PlayerController(
         }
     }
 
+    fun openWebFallback(vid: String) {
+        readyTimeoutJob?.cancel()
+        usingFallback = true
+        playerReady = false
+        _state.update { it.copy(errorMessage = null, isBuffering = false) }
+        mainHandler.post {
+            webView?.loadUrl("https://m.youtube.com/watch?v=$vid")
+        }
+    }
+
     private fun buildIframeHtml(): String = """
         <!doctype html>
         <html>
         <head>
           <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+          <meta name="referrer" content="strict-origin-when-cross-origin">
           <style>
             html, body { margin:0; padding:0; width:100%; height:100%; background:#000; overflow:hidden; }
             #player { width:100%; height:100%; }
@@ -617,7 +641,9 @@ class PlayerController(
                   rel: 0,
                   modestbranding: 1,
                   fs: 1,
-                  origin: 'https://www.youtube.com'
+                  enablejsapi: 1,
+                  origin: 'https://nerdtube-api.rahilanw4r.workers.dev',
+                  widget_referrer: 'https://nerdtube-api.rahilanw4r.workers.dev/'
                 },
                 events: {
                   onReady: function() {

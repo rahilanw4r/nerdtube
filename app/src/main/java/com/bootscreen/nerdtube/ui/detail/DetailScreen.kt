@@ -54,6 +54,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -256,11 +257,19 @@ fun DetailScreen(
                             color = Color.White,
                             style = MaterialTheme.typography.bodySmall
                         )
-                        Button(
-                            onClick = { openExternal(context, "https://www.youtube.com/watch?v=$vid") },
-                            shape = RoundedCornerShape(50)
-                        ) {
-                            Text("Watch in YouTube")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { playerController.openWebFallback(vid) },
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text("Play in web view")
+                            }
+                            OutlinedButton(
+                                onClick = { openExternal(context, "https://www.youtube.com/watch?v=$vid") },
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text("YouTube app", color = Color.White)
+                            }
                         }
                     }
                 }

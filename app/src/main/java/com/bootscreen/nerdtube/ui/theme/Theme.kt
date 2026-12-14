@@ -3,6 +3,7 @@ package com.bootscreen.nerdtube.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -11,6 +12,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -27,14 +29,14 @@ private val LightColors = lightColorScheme(
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFDCEAFB),
     onSecondaryContainer = Color(0xFF065FD4),
-    background = LightBackground,
-    onBackground = LightText,
-    surface = LightSurface,
-    onSurface = LightText,
-    surfaceVariant = LightSurfaceVariant,
-    onSurfaceVariant = LightMuted,
-    outline = LightDivider,
-    outlineVariant = LightDivider
+    background = Color.White,
+    onBackground = Color.Black,
+    surface = Color(0xFFF8F9FA),
+    onSurface = Color.Black,
+    surfaceVariant = Color(0xFFF0F1F3),
+    onSurfaceVariant = Color(0xFF4A4A4A),
+    outline = Color(0xFFE0E0E0),
+    outlineVariant = Color(0xFFE0E0E0)
 )
 
 private val DarkColors = darkColorScheme(
@@ -47,19 +49,32 @@ private val DarkColors = darkColorScheme(
     secondaryContainer = Color(0xFF172B42),
     onSecondaryContainer = Color(0xFF3EA6FF),
     background = DarkBackground,
-    onBackground = DarkText,
+    onBackground = Color.White,
     surface = DarkSurface,
-    onSurface = DarkText,
+    onSurface = Color.White,
     surfaceVariant = DarkSurfaceVariant,
-    onSurfaceVariant = DarkMuted,
+    onSurfaceVariant = Color(0xFFBBBBBB),
     outline = DarkDivider,
     outlineVariant = DarkDivider
 )
 
-private val AmoledColors = DarkColors.copy(
+private val AmoledColors = darkColorScheme(
+    primary = DarkAccent,
+    onPrimary = Color(0xFF08143D),
+    primaryContainer = Color(0xFF1E294D),
+    onPrimaryContainer = Color.White,
+    secondary = Color(0xFF3EA6FF),
+    onSecondary = Color(0xFF06233D),
+    secondaryContainer = Color(0xFF172B42),
+    onSecondaryContainer = Color(0xFF3EA6FF),
     background = Color.Black,
-    surface = Color(0xFF0B0D12),
-    surfaceVariant = Color(0xFF181B22)
+    onBackground = Color.White,
+    surface = Color(0xFF0A0A0A),
+    onSurface = Color.White,
+    surfaceVariant = Color(0xFF181818),
+    onSurfaceVariant = Color(0xFFCCCCCC),
+    outline = Color(0xFF2B2B2B),
+    outlineVariant = Color(0xFF2B2B2B)
 )
 
 private val NerdShapes = Shapes(
@@ -136,7 +151,16 @@ fun NerdTubeTheme(
     val scheme = when {
         dynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val dynamic = if (useDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            if (themeMode == ThemeMode.AMOLED) dynamic.copy(background = Color.Black) else dynamic
+            if (themeMode == ThemeMode.AMOLED) {
+                dynamic.copy(
+                    background = Color.Black,
+                    onBackground = Color.White,
+                    surface = Color(0xFF0A0A0A),
+                    onSurface = Color.White,
+                    surfaceVariant = Color(0xFF181818),
+                    onSurfaceVariant = Color(0xFFCCCCCC)
+                )
+            } else dynamic
         }
         themeMode == ThemeMode.AMOLED -> AmoledColors
         useDark -> DarkColors
@@ -146,7 +170,10 @@ fun NerdTubeTheme(
     MaterialTheme(
         colorScheme = scheme,
         typography = NerdTypography,
-        shapes = NerdShapes,
-        content = content
-    )
+        shapes = NerdShapes
+    ) {
+        CompositionLocalProvider(LocalContentColor provides scheme.onBackground) {
+            content()
+        }
+    }
 }
