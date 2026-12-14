@@ -620,21 +620,13 @@ private fun YouTubeEmbed(
                     }
                 }
             }
-            val origin = "https://com.bootscreen.nerdtube"
             val autoParam = if (autoplay) "1" else "0"
-            val html = """
-                <!doctype html><html><head>
-                <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-                <style>html,body{margin:0;padding:0;background:#000;width:100%;height:100%;overflow:hidden}
-                iframe{border:0;width:100%;height:100%}</style></head><body>
-                <iframe src="https://www.youtube.com/embed/$vid?playsinline=1&rel=0&autoplay=$autoParam&enablejsapi=1&origin=$origin"
-                title="Video player"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                referrerpolicy="strict-origin-when-cross-origin"
-                allowfullscreen></iframe>
-                </body></html>
-            """.trimIndent()
-            loadDataWithBaseURL(origin, html, "text/html", "UTF-8", null)
+            val embedUrl = "https://www.youtube.com/embed/$vid?playsinline=1&rel=0&autoplay=$autoParam"
+            val headers = mapOf(
+                "Referer" to "https://www.youtube.com/",
+                "Referrer-Policy" to "strict-origin-when-cross-origin"
+            )
+            loadUrl(embedUrl, headers)
         }
     }
 
