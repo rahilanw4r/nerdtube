@@ -1,0 +1,69 @@
+name: Deploy NerdTube Cloudflare API
+
+on:
+  workflow_dispatch:
+    inputs:
+      import_catalogue:
+        description: "Import the pinned catalogue into D1 (enable only for the first deployment or a deliberate full refresh)"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nerdtube-cloudflare-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      NERDTUBE_D1_DATABASE_ID: ${{ secrets.NERDTUBE_D1_DATABASE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate deployment secrets
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || (echo "Missing CLOUDFLARE_API_TOKEN secret" && exit 1)
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "Missing CLOUDFLARE_ACCOUNT_ID secret" && exit 1)
+          test -n "$NERDTUBE_D1_DATABASE_ID" || (echo "Missing NERDTUBE_D1_DATABASE_ID secret" && exit 1)
+      - name: Install Worker dependencies
+        run: npm install
+      - name: Bind the existing D1 database
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          path = Path("wrangler.toml")
+          content = path.read_text(encoding="utf-8")
+          placeholder = "REPLACE_WITH_D1_DATABASE_ID"
+          database_id = os.environ["NERDTUBE_D1_DATABASE_ID"].strip()
+          if placeholder not in content:
+              raise SystemExit("D1 database placeholder was not found in wrangler.toml")
+          path.write_text(content.replace(placeholder, database_id), encoding="utf-8")
+          PY
+      - name: Apply D1 schema migrations
+        run: npx wrangler d1 migrations apply nerdtube-catalogue --remote --yes
+      - name: Export and import the pinned catalogue
+        if: ${{ inputs.import_catalogue }}
+        run: |
+          python scripts/export_d1.py ../backend/data/hackertube-data.zip --output /tmp/nerdtube-d1-export
+          python scripts/validate_d1_export.py /tmp/nerdtube-d1-export
+          for sql_file in /tmp/nerdtube-d1-export/part-*.sql; do
+            echo "Importing $(basename "$sql_file")"
+            npx wrangler d1 execute nerdtube-catalogue --remote --file "$sql_file"
+          done
+      - name: Deploy Worker
+        run: npm run deploy
