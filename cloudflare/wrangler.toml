@@ -1,0 +1,13 @@
+name = "nerdtube-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-14"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nerdtube-catalogue"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[observability]
+enabled = true
