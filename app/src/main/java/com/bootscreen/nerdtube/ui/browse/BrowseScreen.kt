@@ -47,9 +47,7 @@ import com.bootscreen.nerdtube.ui.home.YtChip
 private val SORT_OPTIONS = listOf(
     "" to "Recommended",
     "hn" to "Most popular",
-    "recent" to "Recently added",
-    "views" to "Most viewed",
-    "date" to "Upload date"
+    "recent" to "Recently discussed"
 )
 
 @Composable
