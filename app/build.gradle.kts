@@ -10,6 +10,10 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "com.bootscreen.nerdtube"
+        val catalogueUrl = providers.gradleProperty("nerdtubeApiBaseUrl")
+            .orElse("https://nerdtube-api.YOUR-SUBDOMAIN.workers.dev")
+            .get()
+        buildConfigField("String", "NERDTUBE_API_BASE_URL", "\"$catalogueUrl\"")
         minSdk = 26
         targetSdk = 36
         versionCode = 8
