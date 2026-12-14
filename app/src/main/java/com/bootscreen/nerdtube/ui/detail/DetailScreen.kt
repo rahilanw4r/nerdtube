@@ -558,6 +558,30 @@ private fun openExternal(context: android.content.Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
 }
 
+private const val EMBED_ORIGIN = "https://com.bootscreen.nerdtube"
+private val YOUTUBE_ID_REGEX = Regex("^[A-Za-z0-9_-]{11}$")
+
+private fun youTubeEmbedHtml(vid: String, autoplay: Boolean): String {
+    val auto = if (autoplay) "1" else "0"
+    val src = "https://www.youtube-nocookie.com/embed/$vid" +
+        "?playsinline=1&rel=0&autoplay=$auto&enablejsapi=1&origin=$EMBED_ORIGIN"
+    return """
+        <!DOCTYPE html>
+        <html><head>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="referrer" content="strict-origin-when-cross-origin">
+        <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
+        iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style>
+        </head><body>
+        <iframe src="$src"
+            title="YouTube video player"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen></iframe>
+        </body></html>
+    """.trimIndent()
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun YouTubeEmbed(
@@ -620,13 +644,20 @@ private fun YouTubeEmbed(
                     }
                 }
             }
-            val autoParam = if (autoplay) "1" else "0"
-            val embedUrl = "https://www.youtube.com/embed/$vid?playsinline=1&rel=0&autoplay=$autoParam"
-            val headers = mapOf(
-                "Referer" to "https://www.youtube.com/",
-                "Referrer-Policy" to "strict-origin-when-cross-origin"
-            )
-            loadUrl(embedUrl, headers)
+            // YouTube rejects embeds (Error 152-4 / 153) that don't come from a page with a
+            // valid HTTP(S) origin. Load the official iframe player from a wrapper page whose
+            // base URL identifies this app, instead of navigating to /embed directly.
+            if (YOUTUBE_ID_REGEX.matches(vid)) {
+                loadDataWithBaseURL(
+                    EMBED_ORIGIN,
+                    youTubeEmbedHtml(vid, autoplay),
+                    "text/html",
+                    "utf-8",
+                    null
+                )
+            } else {
+                embedFailed = true
+            }
         }
     }
 
