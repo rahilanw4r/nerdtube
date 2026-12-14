@@ -75,7 +75,8 @@ fun VideoRow(
             progressFraction = progressFraction,
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(16f / 9f),
+                .aspectRatio(16f / 9f)
+                .clickable(onClick = onClick),
             showDuration = true
         )
         Row(
@@ -140,7 +141,8 @@ fun CompactVideoRow(
             modifier = Modifier
                 .width(152.dp)
                 .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(8.dp)),
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onClick),
             showDuration = true
         )
         Column(

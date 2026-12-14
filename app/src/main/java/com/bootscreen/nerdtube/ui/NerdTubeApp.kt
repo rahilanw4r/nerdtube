@@ -133,7 +133,11 @@ fun NerdTubeApp(
 
     val cardActions = remember(playerController, dao) {
         VideoCardActions(
-            onPlay = { playerController.playVideo(it, expandPlayer = true) },
+            onPlay = { video ->
+                playerController.playVideo(video, expandPlayer = true)
+                // Reassert expansion at the UI boundary so a card tap always opens the player.
+                playerController.setPlayerExpanded(true)
+            },
             onPlayNext = {
                 playerController.playNext(it)
                 showToast("Playing next: ${it.title}")
