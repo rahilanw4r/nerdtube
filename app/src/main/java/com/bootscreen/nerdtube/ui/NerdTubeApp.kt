@@ -1,24 +1,26 @@
 package com.bootscreen.nerdtube.ui
 
 import android.content.Intent
+import android.content.res.Configuration
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -53,11 +55,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
@@ -436,6 +440,44 @@ fun NerdTubeApp(
                     onEnterPip = onEnterPip,
                     onShowToast = showToast
                 )
+            }
+
+            // Keep WebView permanently attached while a video is loaded so minimizing
+            // to the mini-player never detaches Chromium or pauses playback.
+            if (playerState.currentVideo != null) {
+                val configuration = LocalConfiguration.current
+                val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                val fullscreenView by playerController.fullscreenView.collectAsStateWithLifecycle()
+                val webViewModifier = when {
+                    fullscreenView != null || playerState.errorMessage != null -> Modifier.size(1.dp)
+                    playerState.isPlayerExpanded && (inPipMode || isLandscape) -> Modifier.fillMaxSize()
+                    playerState.isPlayerExpanded -> Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                        .padding(top = 44.dp)
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f)
+                    else -> Modifier.align(Alignment.BottomStart).size(1.dp)
+                }
+                Box(webViewModifier.background(Color.Black)) {
+                    AndroidView(
+                        factory = { ctx ->
+                            runCatching {
+                                playerController.getOrCreateWebView().also { wv ->
+                                    (wv.parent as? ViewGroup)?.removeView(wv)
+                                    wv.onResume()
+                                    wv.resumeTimers()
+                                }
+                            }.getOrElse {
+                                View(ctx).apply { setBackgroundColor(android.graphics.Color.BLACK) }
+                            }
+                        },
+                        onRelease = { view ->
+                            (view.parent as? ViewGroup)?.removeView(view)
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
     }

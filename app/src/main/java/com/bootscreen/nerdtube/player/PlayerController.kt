@@ -612,12 +612,11 @@ class PlayerController(
                 height: '100%',
                 playerVars: {
                   playsinline: 1,
-                  controls: 0,
-                  fs: 0,
+                  controls: 1,
+                  fs: 1,
                   rel: 0,
                   modestbranding: 1,
                   iv_load_policy: 3,
-                  disablekb: 1,
                   enablejsapi: 1,
                   origin: 'https://nerdtube-api.rahilanw4r.workers.dev',
                   widget_referrer: 'https://nerdtube-api.rahilanw4r.workers.dev/'

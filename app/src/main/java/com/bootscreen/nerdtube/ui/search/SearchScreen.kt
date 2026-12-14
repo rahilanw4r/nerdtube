@@ -59,19 +59,6 @@ import com.bootscreen.nerdtube.ui.components.VideoRow
 import com.bootscreen.nerdtube.ui.home.YtChip
 import kotlinx.coroutines.launch
 
-private enum class DurationFilter(val label: String) {
-    ANY("Any length"),
-    SHORT("< 10 min"),
-    MEDIUM("10–30 min"),
-    LONG("30+ min")
-}
-
-private enum class SearchSort(val label: String) {
-    RELEVANCE("Relevance"),
-    RECOMMENDATIONS("Most recommended"),
-    DURATION("Longest")
-}
-
 private val SUGGESTED_QUERIES = listOf(
     "Compilers",
     "Distributed systems",
@@ -96,8 +83,6 @@ fun SearchScreen(
     val scope = rememberCoroutineScope()
 
     var recentSearches by remember { mutableStateOf<List<SearchHistoryEntity>>(emptyList()) }
-    var durationFilter by remember { mutableStateOf(DurationFilter.ANY) }
-    var searchSort by remember { mutableStateOf(SearchSort.RELEVANCE) }
 
     LaunchedEffect(dao) {
         recentSearches = runCatching { dao.recentSearches(15) }.getOrDefault(emptyList())
@@ -113,19 +98,7 @@ fun SearchScreen(
         }
     }
 
-    val filteredResults = remember(vm.results, durationFilter, searchSort) {
-        val durFiltered = when (durationFilter) {
-            DurationFilter.ANY -> vm.results
-            DurationFilter.SHORT -> vm.results.filter { it.durationSeconds in 1..599 }
-            DurationFilter.MEDIUM -> vm.results.filter { it.durationSeconds in 600..1800 }
-            DurationFilter.LONG -> vm.results.filter { it.durationSeconds > 1800 }
-        }
-        when (searchSort) {
-            SearchSort.RELEVANCE -> durFiltered
-            SearchSort.RECOMMENDATIONS -> durFiltered.sortedByDescending { it.hnRecommenders }
-            SearchSort.DURATION -> durFiltered.sortedByDescending { it.durationSeconds }
-        }
-    }
+    val filteredResults = vm.results
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(
@@ -183,23 +156,6 @@ fun SearchScreen(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                }
-            }
-        }
-
-        if (vm.searched && vm.results.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                DurationFilter.entries.forEach { df ->
-                    YtChip(df.label, durationFilter == df) { durationFilter = df }
-                }
-                SearchSort.entries.forEach { sort ->
-                    YtChip(sort.label, searchSort == sort) { searchSort = sort }
                 }
             }
         }
@@ -296,9 +252,7 @@ fun SearchScreen(
                 EmptyStateView(
                     icon = Icons.Rounded.Search,
                     title = "No results for \"${vm.query}\"",
-                    subtitle = "Try broader keywords or clear duration filters.",
-                    actionLabel = if (durationFilter != DurationFilter.ANY) "Reset filter" else null,
-                    onAction = if (durationFilter != DurationFilter.ANY) ({ durationFilter = DurationFilter.ANY }) else null
+                    subtitle = "Try broader keywords or a different topic."
                 )
             }
             else -> {
