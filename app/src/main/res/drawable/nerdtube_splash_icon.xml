@@ -2,22 +2,12 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="432dp"
     android:height="432dp"
-    android:viewportWidth="432"
-    android:viewportHeight="432">
-    <!-- Original NerdTube Liquid Glass prism mark inside 192dp Android 12+ safe zone -->
-    <path
-        android:fillColor="#1C2540"
-        android:pathData="M216,136 C260.2,136 296,171.8 296,216 C296,260.2 260.2,296 216,296 C171.8,296 136,260.2 136,216 C136,171.8 171.8,136 216,136 Z" />
-    <path
-        android:fillColor="#7B9BFF"
-        android:fillAlpha="0.28"
-        android:pathData="M216,144 C255.8,144 288,176.2 288,216 C288,255.8 255.8,288 216,288 C176.2,288 144,255.8 144,216 C144,176.2 176.2,144 216,144 Z" />
-    <!-- Geometric N-ribbon -->
-    <path
-        android:fillColor="#F3F6FC"
-        android:pathData="M180,252 L180,180 C180,175 184,171 189,171 L195,171 C198.5,171 201.8,172.8 203.8,175.8 L233,221 L233,180 C233,175 237,171 242,171 L243,171 C248,171 252,175 252,180 L252,252 C252,257 248,261 243,261 L237,261 C233.5,261 230.2,259.2 228.2,256.2 L199,211 L199,252 C199,257 195,261 190,261 L189,261 C184,261 180,257 180,252 Z" />
-    <!-- Ice-cyan prism spark -->
-    <path
-        android:fillColor="#5CE1E6"
-        android:pathData="M258,162 L276,170 L258,178 Z" />
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="0.78" android:scaleY="0.78" android:pivotX="54" android:pivotY="54">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M14,48 C14,27 29,12 49,12 C59,12 69,16 77,19 L77,33 L84,28 L91,33 L91,25 C100,31 103,41 103,53 L103,72 C103,88 91,98 76,100 L38,103 C22,104 12,92 12,76 Z" />
+        <path android:fillColor="#FF08090B" android:pathData="M17,47 C27,43 39,41 49,42 C57,42 62,44 66,47 C70,44 77,42 85,42 C94,42 101,44 104,47 L104,57 C104,60 102,62 99,63 C98,78 91,84 78,84 C65,84 59,77 57,64 L55,64 C53,77 47,84 34,84 C21,84 14,77 13,63 C10,62 9,60 9,57 L9,51 C9,49 12,48 17,47 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M22,53 C29,50 39,49 48,50 C54,51 57,54 56,60 C55,72 49,77 35,77 C23,77 19,71 19,60 C19,56 20,54 22,53 Z M68,60 C67,54 70,51 77,50 C86,49 95,50 100,53 C102,54 103,56 102,60 C101,71 96,77 83,77 C70,77 69,72 68,60 Z" />
+        <path android:fillColor="#FFE6293D" android:pathData="M34,56 C34,54 36,53 38,54 L49,61 C51,62 51,64 49,65 L38,72 C36,73 34,72 34,70 Z M79,56 C79,54 81,53 83,54 L94,61 C96,62 96,64 94,65 L83,72 C81,73 79,72 79,70 Z" />
+    </group>
 </vector>
