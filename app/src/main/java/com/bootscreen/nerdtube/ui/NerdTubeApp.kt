@@ -5,6 +5,9 @@ import android.content.res.Configuration
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,15 +15,20 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -47,6 +55,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -55,14 +64,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.bootscreen.nerdtube.ui.player.PlayerControlsOverlay
+import com.bootscreen.nerdtube.ui.player.PlayerGestureHost
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
@@ -196,14 +213,46 @@ fun NerdTubeApp(
         )
     }
 
+    val collapseProgress = remember { Animatable(if (playerState.isPlayerExpanded) 0f else 1f) }
+    var isFullscreenRequested by remember { mutableStateOf(false) }
+    var showPlayerSettingsSheet by remember { mutableStateOf(false) }
+    var controlsVisible by remember { mutableStateOf(true) }
+
+    LaunchedEffect(playerState.isPlayerExpanded, playerState.currentVideo?.vid) {
+        if (playerState.currentVideo == null || !playerState.isPlayerExpanded) {
+            isFullscreenRequested = false
+            showPlayerSettingsSheet = false
+        }
+        collapseProgress.animateTo(
+            targetValue = if (playerState.isPlayerExpanded && playerState.currentVideo != null) 0f else 1f,
+            animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+        )
+    }
+
     if (playerState.isPlayerExpanded && playerState.currentVideo != null) {
-        BackHandler(enabled = !inPipMode) {
+        BackHandler(enabled = !inPipMode && !isFullscreenRequested) {
             playerController.setPlayerExpanded(false)
         }
     }
 
     CompositionLocalProvider(LocalMiddleFrameThumbnails provides middleFrame) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            val density = LocalDensity.current
+            val screenWidthDp = maxWidth
+            val screenHeightDp = maxHeight
+            val statusTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+            val navBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val miniWidthDp = 86.dp
+            val miniHeightDp = 48.dp
+            val expandedHeightDp = screenWidthDp * 9f / 16f
+            val miniTopDp = (screenHeightDp - navBottomDp - 120.dp).coerceAtLeast(statusTopDp)
+            val dragRangePx = with(density) { (miniTopDp - statusTopDp).toPx().coerceAtLeast(200f) }
+
+            val configuration = LocalConfiguration.current
+            val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val isFullscreen = isFullscreenRequested || isLandscape || inPipMode
+            val p = collapseProgress.value.coerceIn(0f, 1f)
+
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 containerColor = MaterialTheme.colorScheme.background,
@@ -274,6 +323,19 @@ fun NerdTubeApp(
                                 MiniPlayerBar(
                                     state = playerState,
                                     onExpand = { playerController.setPlayerExpanded(true) },
+                                    onDragExpandDelta = { deltaPx ->
+                                        val next = (collapseProgress.value + deltaPx / dragRangePx).coerceIn(0f, 1f)
+                                        collapseProgress.snapTo(next)
+                                    },
+                                    onDragExpandEnd = { velocity ->
+                                        val expand = collapseProgress.value < 0.72f || velocity < -550f
+                                        if (expand) {
+                                            playerController.setPlayerExpanded(true)
+                                            collapseProgress.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow))
+                                        } else {
+                                            collapseProgress.animateTo(1f, spring(stiffness = Spring.StiffnessMediumLow))
+                                        }
+                                    },
                                     onPlayPause = { playerController.togglePlayPause() },
                                     onNext = { playerController.next() },
                                     onClose = { playerController.closePlayer() }
@@ -427,15 +489,19 @@ fun NerdTubeApp(
                 }
             }
 
-            if (playerState.isPlayerExpanded && playerState.currentVideo != null) {
+            if (p < 0.99f && playerState.currentVideo != null) {
                 DetailScreen(
                     repository = repository,
                     dao = dao,
                     preferences = preferences,
                     playerController = playerController,
                     inPipMode = inPipMode,
+                    collapseProgress = p,
+                    isFullscreenRequested = isFullscreenRequested,
+                    showSettingsSheet = showPlayerSettingsSheet,
+                    onDismissSettingsSheet = { showPlayerSettingsSheet = false },
+                    onExitFullscreen = { isFullscreenRequested = false },
                     actions = cardActions,
-                    onCollapse = { playerController.setPlayerExpanded(false) },
                     onOpenQueue = { showQueueSheet = true },
                     onAddToPlaylist = { playlistPickerVideo = it },
                     onEnterPip = onEnterPip,
@@ -444,22 +510,47 @@ fun NerdTubeApp(
             }
 
             // Keep WebView permanently attached while a video is loaded so minimizing
-            // to the mini-player never detaches Chromium or pauses playback.
+            // or dragging between mini and expanded never detaches Chromium or pauses playback.
             if (playerState.currentVideo != null) {
-                val configuration = LocalConfiguration.current
-                val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-                val fullscreenView by playerController.fullscreenView.collectAsStateWithLifecycle()
-                val webViewModifier = when {
+                val playerModifier = when {
                     playerState.errorMessage != null -> Modifier.size(1.dp)
-                    playerState.isPlayerExpanded && (fullscreenView != null || inPipMode || isLandscape) -> Modifier.fillMaxSize()
-                    playerState.isPlayerExpanded -> Modifier
-                        .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                    else -> Modifier.align(Alignment.BottomStart).size(1.dp)
+                    p >= 0.99f -> Modifier.align(Alignment.BottomStart).size(1.dp)
+                    isFullscreen -> Modifier.fillMaxSize()
+                    else -> {
+                        val curW = lerp(screenWidthDp, miniWidthDp, p)
+                        val curH = lerp(expandedHeightDp, miniHeightDp, p)
+                        val curX = lerp(0.dp, 8.dp, p)
+                        val curY = lerp(statusTopDp, miniTopDp, p)
+                        val corner = lerp(0.dp, 6.dp, p)
+                        Modifier
+                            .offset { IntOffset(curX.roundToPx(), curY.roundToPx()) }
+                            .width(curW)
+                            .height(curH)
+                            .clip(RoundedCornerShape(corner))
+                    }
                 }
-                Box(webViewModifier.background(Color.Black)) {
+
+                PlayerGestureHost(
+                    isFullscreen = isFullscreen,
+                    enabled = p < 0.99f && !inPipMode && !playerState.isUsingWebFallback && playerState.errorMessage == null,
+                    onDragCollapseDelta = { deltaPx ->
+                        val next = (collapseProgress.value + deltaPx / dragRangePx).coerceIn(0f, 1f)
+                        collapseProgress.snapTo(next)
+                    },
+                    onDragCollapseEnd = { velocity ->
+                        val collapse = collapseProgress.value > 0.35f || velocity > 600f
+                        if (collapse) {
+                            collapseProgress.animateTo(1f, spring(stiffness = Spring.StiffnessMediumLow))
+                            playerController.setPlayerExpanded(false)
+                        } else {
+                            collapseProgress.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow))
+                            playerController.setPlayerExpanded(true)
+                        }
+                    },
+                    onEnterFullscreen = { isFullscreenRequested = true },
+                    onExitFullscreen = { isFullscreenRequested = false },
+                    modifier = playerModifier.background(Color.Black)
+                ) {
                     AndroidView(
                         factory = { ctx ->
                             runCatching {
@@ -477,31 +568,27 @@ fun NerdTubeApp(
                         },
                         modifier = Modifier.fillMaxSize()
                     )
-                }
 
-                if (playerState.isPlayerExpanded && fullscreenView != null) {
-                    val activeFsView = fullscreenView!!
-                    Box(Modifier.fillMaxSize().background(Color.Black)) {
-                        key(activeFsView) {
-                            AndroidView(
-                                factory = { ctx ->
-                                    android.widget.FrameLayout(ctx).apply {
-                                        (activeFsView.parent as? ViewGroup)?.removeView(activeFsView)
-                                        addView(
-                                            activeFsView,
-                                            ViewGroup.LayoutParams(
-                                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                                ViewGroup.LayoutParams.MATCH_PARENT
-                                            )
-                                        )
-                                    }
-                                },
-                                onRelease = { container ->
-                                    (container as? ViewGroup)?.removeAllViews()
-                                },
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
+                    if (p < 0.15f && !inPipMode && !playerState.isUsingWebFallback && playerState.errorMessage == null) {
+                        PlayerControlsOverlay(
+                            state = playerState,
+                            seekIntervalSeconds = preferences.seekIntervalSeconds,
+                            isFullscreen = isFullscreen,
+                            controlsVisible = controlsVisible,
+                            onControlsVisibleChange = { controlsVisible = it },
+                            onPlayPause = { playerController.togglePlayPause() },
+                            onPrevious = { playerController.previous() },
+                            onNext = { playerController.next() },
+                            onSeekTo = { playerController.seekTo(it) },
+                            onSeekBy = { playerController.seekBy(it) },
+                            onToggleCaptions = { playerController.toggleCaptions() },
+                            onOpenSettings = { showPlayerSettingsSheet = true },
+                            onToggleFullscreen = { isFullscreenRequested = !isFullscreenRequested },
+                            onCollapse = {
+                                if (isFullscreenRequested) isFullscreenRequested = false
+                                else playerController.setPlayerExpanded(false)
+                            }
+                        )
                     }
                 }
             }

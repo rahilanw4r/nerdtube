@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,7 +42,6 @@ import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -59,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
@@ -79,6 +79,7 @@ import com.bootscreen.nerdtube.ui.components.ChannelAvatar
 import com.bootscreen.nerdtube.ui.components.CompactVideoRow
 import com.bootscreen.nerdtube.ui.components.LiquidGlassPillButton
 import com.bootscreen.nerdtube.ui.components.VideoCardActions
+import com.bootscreen.nerdtube.ui.player.PlayerSettingsSheet
 import kotlinx.coroutines.launch
 
 @Composable
@@ -88,8 +89,12 @@ fun DetailScreen(
     preferences: AppPreferences,
     playerController: PlayerController,
     inPipMode: Boolean,
+    collapseProgress: Float,
+    isFullscreenRequested: Boolean,
+    showSettingsSheet: Boolean,
+    onDismissSettingsSheet: () -> Unit,
+    onExitFullscreen: () -> Unit,
     actions: VideoCardActions,
-    onCollapse: () -> Unit,
     onOpenQueue: () -> Unit,
     onAddToPlaylist: (VideoItem) -> Unit,
     onEnterPip: () -> Unit,
@@ -100,7 +105,6 @@ fun DetailScreen(
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     val playerState by playerController.state.collectAsStateWithLifecycle()
-    val fullscreenView by playerController.fullscreenView.collectAsStateWithLifecycle()
     val current = playerState.currentVideo ?: return
     val vid = current.vid
 
@@ -111,12 +115,15 @@ fun DetailScreen(
     var descriptionExpanded by remember(vid) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    val isFullscreen = fullscreenView != null || isLandscape || inPipMode
+    val isFullscreen = isFullscreenRequested || isLandscape || inPipMode
 
-    // Rotate to landscape when YouTube native fullscreen is entered
-    LaunchedEffect(fullscreenView != null) {
+    BackHandler(enabled = isFullscreenRequested && !inPipMode) {
+        onExitFullscreen()
+    }
+
+    LaunchedEffect(isFullscreenRequested) {
         val activity = context as? Activity ?: return@LaunchedEffect
-        activity.requestedOrientation = if (fullscreenView != null) {
+        activity.requestedOrientation = if (isFullscreenRequested) {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         } else {
             ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
@@ -129,7 +136,6 @@ fun DetailScreen(
         }
     }
 
-    // Hide system bars in fullscreen / landscape / HTML5 custom view
     DisposableEffect(isFullscreen, inPipMode) {
         val window = (context as? Activity)?.window
         if (window != null) {
@@ -150,7 +156,6 @@ fun DetailScreen(
         }
     }
 
-    // Keep screen on during active playback if enabled
     DisposableEffect(preferences.keepScreenOn, playerState.isPlaying) {
         val window = (context as? Activity)?.window
         if (preferences.keepScreenOn && playerState.isPlaying) {
@@ -173,29 +178,43 @@ fun DetailScreen(
         isWatchLater = saved?.watchLaterAt != null
     }
 
+    if (showSettingsSheet) {
+        PlayerSettingsSheet(
+            state = playerState,
+            onDismiss = onDismissSettingsSheet,
+            onSelectSpeed = { playerController.setPlaybackSpeed(it) },
+            onToggleCaptions = { playerController.toggleCaptions() },
+            onToggleLoop = { playerController.setLoopVideo(it) },
+            onSelectSleepTimer = { playerController.setSleepTimer(it) },
+            onOpenInYouTube = { openExternal(context, "https://www.youtube.com/watch?v=$vid") },
+            onShowToast = onShowToast
+        )
+    }
+
     if (isFullscreen) {
-        // SharedWebView / fullscreenView in NerdTubeApp fills the entire screen in landscape/PiP.
-        Box(Modifier.fillMaxSize().background(Color.Transparent))
+        Box(Modifier.fillMaxSize().background(Color.Black))
         return
     }
 
     val item = detailVideo ?: current
+    val contentAlpha = (1f - collapseProgress * 2.2f).coerceIn(0f, 1f)
+    val backgroundAlpha = (1f - collapseProgress).coerceIn(0f, 1f)
 
     Column(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.background.copy(alpha = backgroundAlpha))
             .statusBarsPadding()
     ) {
-        // 16:9 slot where NerdTubeApp's SharedWebView sits (or error overlay if embed fails)
+        // 16:9 slot where NerdTubeApp's SharedWebView + PlayerControlsOverlay sit
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .background(Color.Black),
+                .background(if (collapseProgress < 0.05f) Color.Black else Color.Transparent),
             contentAlignment = Alignment.Center
         ) {
-            if (playerState.errorMessage != null) {
+            if (playerState.errorMessage != null && collapseProgress < 0.1f) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -224,229 +243,216 @@ fun DetailScreen(
             }
         }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 24.dp)
-        ) {
-            item {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        if (contentAlpha > 0.01f) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = contentAlpha },
+                contentPadding = PaddingValues(bottom = 24.dp)
+            ) {
+                item {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            item.title,
-                            style = MaterialTheme.typography.headlineSmall,
-                            modifier = Modifier.weight(1f)
-                        )
-                        IconButton(onClick = onCollapse, modifier = Modifier.size(32.dp)) {
-                            Icon(
-                                Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = "Minimize player",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        Text(item.title, style = MaterialTheme.typography.headlineSmall)
+
+                        val subline = listOfNotNull(
+                            item.contentType.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() },
+                            item.level.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() },
+                            formatDuration(item.durationSeconds).takeIf { it.isNotEmpty() },
+                            item.hnRecommenders.takeIf { it > 0 }?.let { "$it picks" }
+                        ).joinToString(" · ")
+                        if (subline.isNotBlank()) {
+                            Text(
+                                subline,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                    }
 
-                    val subline = listOfNotNull(
-                        item.contentType.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() },
-                        item.level.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() },
-                        formatDuration(item.durationSeconds).takeIf { it.isNotEmpty() },
-                        item.hnRecommenders.takeIf { it > 0 }?.let { "$it picks" }
-                    ).joinToString(" · ")
-                    if (subline.isNotBlank()) {
-                        Text(
-                            subline,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    if (item.channel.isNotBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            ChannelAvatar(item.channel, modifier = Modifier.size(34.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(item.channel, style = MaterialTheme.typography.titleSmall)
-                                if (item.primaryTopic.isNotBlank()) {
-                                    Text(
-                                        item.primaryTopic,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        LiquidGlassPillButton(
-                            active = isLiked,
-                            onClick = {
-                                scope.launch {
-                                    if (isLiked) dao.removeLike(item.vid)
-                                    else dao.addLike(item)
-                                    isLiked = !isLiked
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = if (isLiked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(if (isLiked) "Liked" else "Like", style = MaterialTheme.typography.labelLarge)
-                        }
-
-                        LiquidGlassPillButton(
-                            active = isWatchLater,
-                            onClick = {
-                                scope.launch {
-                                    if (isWatchLater) dao.removeWatchLater(item.vid)
-                                    else dao.addWatchLater(item)
-                                    isWatchLater = !isWatchLater
-                                    onShowToast(if (isWatchLater) "Saved to Watch later" else "Removed from Watch later")
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = if (isWatchLater) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(if (isWatchLater) "Saved" else "Watch later", style = MaterialTheme.typography.labelLarge)
-                        }
-
-                        LiquidGlassPillButton(onClick = onOpenQueue) {
-                            Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Text("Queue", style = MaterialTheme.typography.labelLarge)
-                        }
-
-                        LiquidGlassPillButton(onClick = { onAddToPlaylist(item) }) {
-                            Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Text("Playlist", style = MaterialTheme.typography.labelLarge)
-                        }
-
-                        if (preferences.pipEnabled) {
-                            LiquidGlassPillButton(onClick = onEnterPip) {
-                                Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Text("PiP", style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-
-                        LiquidGlassPillButton(
-                            onClick = { openExternal(context, "https://www.youtube.com/watch?v=$vid") }
-                        ) {
-                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Text("Open in YouTube", style = MaterialTheme.typography.labelLarge)
-                        }
-
-                        LiquidGlassPillButton(
-                            onClick = {
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, item.title)
-                                    putExtra(Intent.EXTRA_TEXT, "${item.title}\nhttps://www.youtube.com/watch?v=${item.vid}")
-                                }
-                                runCatching {
-                                    context.startActivity(Intent.createChooser(shareIntent, "Share video"))
-                                }
-                            }
-                        ) {
-                            Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Text("Share", style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-
-                    val cleanSummary = item.summary.trim()
-                    val cleanWhy = sanitizeCommunityText(item.whyHn)
-                    val primaryDesc = cleanSummary.ifBlank { cleanWhy }
-                    if (primaryDesc.isNotBlank()) {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { descriptionExpanded = !descriptionExpanded }
-                                .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant
-                        ) {
-                            Column(
-                                Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                        if (item.channel.isNotBlank()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("About this video", style = MaterialTheme.typography.titleSmall)
-                                    Icon(
-                                        if (descriptionExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Text(
-                                    text = primaryDesc,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = if (descriptionExpanded) Int.MAX_VALUE else 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (descriptionExpanded) {
-                                    if (cleanWhy.isNotBlank() && cleanWhy != primaryDesc) {
+                                ChannelAvatar(item.channel, modifier = Modifier.size(34.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.channel, style = MaterialTheme.typography.titleSmall)
+                                    if (item.primaryTopic.isNotBlank()) {
                                         Text(
-                                            cleanWhy,
+                                            item.primaryTopic,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    val quoteText = item.quote?.text
-                                    if (!quoteText.isNullOrBlank()) {
-                                        Text(
-                                            "“$quoteText”",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontStyle = FontStyle.Italic
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            LiquidGlassPillButton(
+                                active = isLiked,
+                                onClick = {
+                                    scope.launch {
+                                        if (isLiked) dao.removeLike(item.vid)
+                                        else dao.addLike(item)
+                                        isLiked = !isLiked
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = if (isLiked) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(if (isLiked) "Liked" else "Like", style = MaterialTheme.typography.labelLarge)
+                            }
+
+                            LiquidGlassPillButton(
+                                active = isWatchLater,
+                                onClick = {
+                                    scope.launch {
+                                        if (isWatchLater) dao.removeWatchLater(item.vid)
+                                        else dao.addWatchLater(item)
+                                        isWatchLater = !isWatchLater
+                                        onShowToast(if (isWatchLater) "Saved to Watch later" else "Removed from Watch later")
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = if (isWatchLater) Icons.Rounded.Bookmark else Icons.Outlined.BookmarkBorder,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(if (isWatchLater) "Saved" else "Watch later", style = MaterialTheme.typography.labelLarge)
+                            }
+
+                            LiquidGlassPillButton(onClick = onOpenQueue) {
+                                Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Text("Queue", style = MaterialTheme.typography.labelLarge)
+                            }
+
+                            LiquidGlassPillButton(onClick = { onAddToPlaylist(item) }) {
+                                Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Text("Playlist", style = MaterialTheme.typography.labelLarge)
+                            }
+
+                            if (preferences.pipEnabled) {
+                                LiquidGlassPillButton(onClick = onEnterPip) {
+                                    Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Text("PiP", style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+
+                            LiquidGlassPillButton(
+                                onClick = { openExternal(context, "https://www.youtube.com/watch?v=$vid") }
+                            ) {
+                                Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Text("Open in YouTube", style = MaterialTheme.typography.labelLarge)
+                            }
+
+                            LiquidGlassPillButton(
+                                onClick = {
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, item.title)
+                                        putExtra(Intent.EXTRA_TEXT, "${item.title}\nhttps://www.youtube.com/watch?v=${item.vid}")
+                                    }
+                                    runCatching {
+                                        context.startActivity(Intent.createChooser(shareIntent, "Share video"))
+                                    }
+                                }
+                            ) {
+                                Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Text("Share", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+
+                        val cleanSummary = item.summary.trim()
+                        val cleanWhy = sanitizeCommunityText(item.whyHn)
+                        val primaryDesc = cleanSummary.ifBlank { cleanWhy }
+                        if (primaryDesc.isNotBlank()) {
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { descriptionExpanded = !descriptionExpanded }
+                                    .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant
+                            ) {
+                                Column(
+                                    Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("About this video", style = MaterialTheme.typography.titleSmall)
+                                        Icon(
+                                            if (descriptionExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                    }
+                                    Text(
+                                        text = primaryDesc,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = if (descriptionExpanded) Int.MAX_VALUE else 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (descriptionExpanded) {
+                                        if (cleanWhy.isNotBlank() && cleanWhy != primaryDesc) {
+                                            Text(
+                                                cleanWhy,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        val quoteText = item.quote?.text
+                                        if (!quoteText.isNullOrBlank()) {
+                                            Text(
+                                                "“$quoteText”",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontStyle = FontStyle.Italic
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            if (relatedVideos.isNotEmpty()) {
-                item {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                    Text(
-                        "Related educational videos",
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                }
-                items(relatedVideos, key = { "related-${it.vid}" }) { related ->
-                    CompactVideoRow(
-                        video = related,
-                        actions = actions,
-                        onClick = { actions.onPlay(related) }
-                    )
+                if (relatedVideos.isNotEmpty()) {
+                    item {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                        Text(
+                            "Related educational videos",
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                    }
+                    items(relatedVideos, key = { "related-${it.vid}" }) { related ->
+                        CompactVideoRow(
+                            video = related,
+                            actions = actions,
+                            onClick = { actions.onPlay(related) }
+                        )
+                    }
                 }
             }
         }

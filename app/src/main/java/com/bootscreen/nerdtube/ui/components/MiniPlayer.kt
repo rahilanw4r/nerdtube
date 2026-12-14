@@ -5,8 +5,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.bootscreen.nerdtube.player.PlayerUiState
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -52,11 +56,14 @@ import kotlin.math.roundToInt
 fun MiniPlayerBar(
     state: PlayerUiState,
     onExpand: () -> Unit,
+    onDragExpandDelta: suspend (Float) -> Unit = {},
+    onDragExpandEnd: suspend (velocity: Float) -> Unit = { if (it < -500f) onExpand() },
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onClose: () -> Unit
 ) {
     val video = state.currentVideo ?: return
+    val scope = rememberCoroutineScope()
     val progress = if (state.durationSeconds > 0) {
         (state.positionSeconds.toFloat() / state.durationSeconds.toFloat()).coerceIn(0f, 1f)
     } else 0f
@@ -67,16 +74,23 @@ fun MiniPlayerBar(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "miniDragX"
     )
+    val verticalDragState = rememberDraggableState { delta ->
+        if (delta < 0f || true) {
+            scope.launch { onDragExpandDelta(delta) }
+        }
+    }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .offset { IntOffset(animatedDragX.roundToInt(), 0) }
-            .pointerInput(video.vid) {
-                detectVerticalDragGestures { _, dragAmount ->
-                    if (dragAmount < -18f) onExpand()
+            .draggable(
+                state = verticalDragState,
+                orientation = Orientation.Vertical,
+                onDragStopped = { velocity ->
+                    scope.launch { onDragExpandEnd(velocity) }
                 }
-            }
+            )
             .pointerInput(video.vid) {
                 detectHorizontalDragGestures(
                     onHorizontalDrag = { _, dragAmount ->
@@ -98,7 +112,6 @@ fun MiniPlayerBar(
         tonalElevation = 2.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Top progress bar (YouTube-style)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

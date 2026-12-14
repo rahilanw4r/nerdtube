@@ -51,7 +51,12 @@ data class PlayerUiState(
     val sleepTimerMinutesRemaining: Int = 0,
     val errorMessage: String? = null,
     val isPlayerExpanded: Boolean = false,
-    val isUsingWebFallback: Boolean = false
+    val isUsingWebFallback: Boolean = false,
+    val bufferedFraction: Float = 0f,
+    val qualityLabel: String = "",
+    val captionsEnabled: Boolean = false,
+    val captionsAvailable: Boolean = false,
+    val loopVideo: Boolean = false
 )
 
 /**
@@ -365,6 +370,20 @@ class PlayerController(
         evalJs("if (window.ntPlayer && window.ntPlayer.setPlaybackRate) window.ntPlayer.setPlaybackRate($speed);")
     }
 
+    fun setLoopVideo(enabled: Boolean) {
+        _state.update { it.copy(loopVideo = enabled) }
+    }
+
+    fun toggleCaptions() {
+        val next = !_state.value.captionsEnabled
+        setCaptionsEnabled(next)
+    }
+
+    fun setCaptionsEnabled(enabled: Boolean) {
+        _state.update { it.copy(captionsEnabled = enabled) }
+        evalJs("if (window.ntSetCaptions) window.ntSetCaptions($enabled);")
+    }
+
     fun setSleepTimer(minutes: Int) {
         sleepTimerJob?.cancel()
         if (minutes <= 0) {
@@ -534,10 +553,15 @@ class PlayerController(
                         _state.update { it.copy(isBuffering = true) }
                     }
                     0 -> { // ENDED
-                        _state.update { it.copy(isPlaying = false, isBuffering = false) }
-                        updateMediaSessionPlaybackState(false)
-                        if (preferences.autoplayNext || _state.value.repeatMode != RepeatMode.OFF) {
-                            next()
+                        if (_state.value.loopVideo) {
+                            seekTo(0)
+                            play()
+                        } else {
+                            _state.update { it.copy(isPlaying = false, isBuffering = false) }
+                            updateMediaSessionPlaybackState(false)
+                            if (preferences.autoplayNext || _state.value.repeatMode != RepeatMode.OFF) {
+                                next()
+                            }
                         }
                     }
                 }
@@ -545,13 +569,16 @@ class PlayerController(
         }
 
         @JavascriptInterface
-        fun onProgress(currentSec: Int, durationSec: Int) {
+        fun onProgress(currentSec: Int, durationSec: Int, buffered: Float, qualityRaw: String) {
             mainHandler.post {
                 val vid = _state.value.currentVideo?.vid ?: return@post
+                val mappedQuality = mapQualityLabel(qualityRaw)
                 _state.update {
                     it.copy(
                         positionSeconds = currentSec.coerceAtLeast(0),
-                        durationSeconds = if (durationSec > 0) durationSec else it.durationSeconds
+                        durationSeconds = if (durationSec > 0) durationSec else it.durationSeconds,
+                        bufferedFraction = buffered.coerceIn(0f, 1f),
+                        qualityLabel = if (mappedQuality.isNotBlank()) mappedQuality else it.qualityLabel
                     )
                 }
                 if (!preferences.pauseWatchHistory && kotlin.math.abs(currentSec - lastSavedSecond) >= 5) {
@@ -560,6 +587,13 @@ class PlayerController(
                         runCatching { dao.updatePlaybackPosition(vid, currentSec, durationSec) }
                     }
                 }
+            }
+        }
+
+        @JavascriptInterface
+        fun onCaptionsState(available: Boolean, enabled: Boolean) {
+            mainHandler.post {
+                _state.update { it.copy(captionsAvailable = available, captionsEnabled = enabled) }
             }
         }
 
@@ -596,7 +630,7 @@ class PlayerController(
           <meta name="referrer" content="strict-origin-when-cross-origin">
           <style>
             html, body { margin:0; padding:0; width:100%; height:100%; background:#000; overflow:hidden; }
-            #player { width:100%; height:100%; }
+            #player { width:100%; height:100%; pointer-events:none; }
           </style>
         </head>
         <body>
@@ -605,17 +639,19 @@ class PlayerController(
           <script>
             var ntPlayer = null;
             var progressTimer = null;
+            var ntCaptionsEnabled = false;
             function onYouTubeIframeAPIReady() {
               ntPlayer = new YT.Player('player', {
                 width: '100%',
                 height: '100%',
                 playerVars: {
                   playsinline: 1,
-                  controls: 1,
-                  fs: 1,
+                  controls: 0,
+                  fs: 0,
                   rel: 0,
                   modestbranding: 1,
                   iv_load_policy: 3,
+                  disablekb: 1,
                   enablejsapi: 1,
                   origin: 'https://nerdtube-api.rahilanw4r.workers.dev',
                   widget_referrer: 'https://nerdtube-api.rahilanw4r.workers.dev/'
@@ -628,13 +664,23 @@ class PlayerController(
                         if (ntPlayer && ntPlayer.getCurrentTime) {
                           var cur = Math.floor(ntPlayer.getCurrentTime() || 0);
                           var dur = Math.floor(ntPlayer.getDuration() || 0);
-                          NerdPlayerBridge.onProgress(cur, dur);
+                          var buf = ntPlayer.getVideoLoadedFraction ? (ntPlayer.getVideoLoadedFraction() || 0) : 0;
+                          var qual = ntPlayer.getPlaybackQuality ? (ntPlayer.getPlaybackQuality() || '') : '';
+                          NerdPlayerBridge.onProgress(cur, dur, buf, qual);
                         }
                       }, 500);
                     }
                   },
                   onStateChange: function(e) {
                     NerdPlayerBridge.onStateChange(e.data);
+                    if (e.data === 1 && ntPlayer && ntPlayer.loadModule) {
+                      try {
+                        ntPlayer.loadModule('captions');
+                        var tracks = ntPlayer.getOption ? ntPlayer.getOption('captions', 'tracklist') : null;
+                        var hasTracks = !!(tracks && tracks.length > 0);
+                        NerdPlayerBridge.onCaptionsState(hasTracks, ntCaptionsEnabled && hasTracks);
+                      } catch (_) {}
+                    }
                   },
                   onError: function(e) {
                     NerdPlayerBridge.onError(e.data);
@@ -644,13 +690,49 @@ class PlayerController(
             }
             window.ntLoadVideo = function(vid, startSec, speed) {
               if (!ntPlayer) return;
+              ntCaptionsEnabled = false;
+              NerdPlayerBridge.onCaptionsState(false, false);
               ntPlayer.loadVideoById({ videoId: vid, startSeconds: startSec || 0 });
               if (speed && ntPlayer.setPlaybackRate) {
                 setTimeout(function() { ntPlayer.setPlaybackRate(speed); }, 400);
               }
             };
+            window.ntSetCaptions = function(enabled) {
+              ntCaptionsEnabled = !!enabled;
+              if (!ntPlayer || !ntPlayer.loadModule) return;
+              try {
+                ntPlayer.loadModule('captions');
+                var tracks = ntPlayer.getOption ? ntPlayer.getOption('captions', 'tracklist') : null;
+                if (!tracks || tracks.length === 0) {
+                  NerdPlayerBridge.onCaptionsState(false, false);
+                  return;
+                }
+                if (enabled) {
+                  var en = tracks.find(function(t) { return t.languageCode && t.languageCode.indexOf('en') === 0; });
+                  ntPlayer.setOption('captions', 'track', en || tracks[0]);
+                  NerdPlayerBridge.onCaptionsState(true, true);
+                } else {
+                  ntPlayer.setOption('captions', 'track', {});
+                  NerdPlayerBridge.onCaptionsState(true, false);
+                }
+              } catch (_) {}
+            };
           </script>
         </body>
         </html>
     """.trimIndent()
+
+    private fun mapQualityLabel(raw: String): String = when (raw.lowercase()) {
+        "highres" -> "4K"
+        "hd2160" -> "2160p"
+        "hd1440" -> "1440p"
+        "hd1080" -> "1080p"
+        "hd720" -> "720p"
+        "large" -> "480p"
+        "medium" -> "360p"
+        "small" -> "240p"
+        "tiny" -> "144p"
+        "auto", "" -> "Auto"
+        else -> raw
+    }
 }
