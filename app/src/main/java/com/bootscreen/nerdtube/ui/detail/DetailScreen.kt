@@ -561,23 +561,50 @@ private fun openExternal(context: android.content.Context, url: String) {
 private const val EMBED_ORIGIN = "https://com.bootscreen.nerdtube"
 private val YOUTUBE_ID_REGEX = Regex("^[A-Za-z0-9_-]{11}$")
 
+private class PlayerBridge(
+    private val onReady: () -> Unit,
+    private val onError: (String) -> Unit
+) {
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    @android.webkit.JavascriptInterface
+    fun ready() { main.post(onReady) }
+
+    @android.webkit.JavascriptInterface
+    fun error(code: String) { main.post { onError(code.take(40)) } }
+}
+
+// Uses the official YouTube IFrame Player API so player errors are reported back to the app
+// (instead of an unexplained black/unavailable screen).
 private fun youTubeEmbedHtml(vid: String, autoplay: Boolean): String {
-    val auto = if (autoplay) "1" else "0"
-    val src = "https://www.youtube-nocookie.com/embed/$vid" +
-        "?playsinline=1&rel=0&autoplay=$auto&enablejsapi=1&origin=$EMBED_ORIGIN"
+    val auto = if (autoplay) 1 else 0
     return """
         <!DOCTYPE html>
         <html><head>
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="referrer" content="strict-origin-when-cross-origin">
         <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
-        iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style>
+        #player{position:absolute;inset:0;width:100%;height:100%;border:0}</style>
         </head><body>
-        <iframe src="$src"
-            title="YouTube video player"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            referrerpolicy="strict-origin-when-cross-origin"
-            allowfullscreen></iframe>
+        <div id="player"></div>
+        <script>
+        var failTimer = setTimeout(function(){ NerdTubeBridge.error('timeout'); }, 12000);
+        var tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        tag.onerror = function(){ NerdTubeBridge.error('api-load'); };
+        document.head.appendChild(tag);
+        function onYouTubeIframeAPIReady() {
+          new YT.Player('player', {
+            width: '100%', height: '100%', videoId: '$vid',
+            playerVars: { playsinline: 1, rel: 0, autoplay: $auto, enablejsapi: 1,
+                          origin: '$EMBED_ORIGIN', widget_referrer: '$EMBED_ORIGIN/' },
+            events: {
+              onReady: function(){ clearTimeout(failTimer); NerdTubeBridge.ready(); },
+              onError: function(e){ clearTimeout(failTimer); NerdTubeBridge.error(String(e.data)); }
+            }
+          });
+        }
+        </script>
         </body></html>
     """.trimIndent()
 }
@@ -593,6 +620,7 @@ private fun YouTubeEmbed(
 ) {
     val context = LocalContext.current
     var embedFailed by remember(vid) { mutableStateOf(false) }
+    var errorCode by remember(vid) { mutableStateOf<String?>(null) }
     var customViewCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
 
     val webView = remember(vid, autoplay) {
@@ -605,9 +633,13 @@ private fun YouTubeEmbed(
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            // Use standard Mobile Chrome User-Agent to avoid WebView Error 152-4 restrictions
-            settings.userAgentString =
-                "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+            addJavascriptInterface(
+                PlayerBridge(
+                    onReady = { embedFailed = false; errorCode = null },
+                    onError = { code -> errorCode = code; embedFailed = true }
+                ),
+                "NerdTubeBridge"
+            )
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             webChromeClient = object : WebChromeClient() {
@@ -674,8 +706,17 @@ private fun YouTubeEmbed(
                 Modifier.fillMaxSize().background(Color(0xCC0F0F0F)),
                 contentAlignment = Alignment.Center
             ) {
-                Button(onClick = onOpenExternal, shape = RoundedCornerShape(50)) {
-                    Text("Watch in YouTube")
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Button(onClick = onOpenExternal, shape = RoundedCornerShape(50)) {
+                        Text("Watch in YouTube")
+                    }
+                    errorCode?.let {
+                        Text(
+                            "Player error: $it",
+                            color = Color(0x99FFFFFF),
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
                 }
             }
         }
