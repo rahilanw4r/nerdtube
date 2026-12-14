@@ -1,5 +1,6 @@
 package com.bootscreen.nerdtube.data
 
+import com.bootscreen.nerdtube.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -90,7 +91,11 @@ class NerdTubeApiClient {
     }
 
     private suspend inline fun <reified T> getJson(path: String): T = withContext(Dispatchers.IO) {
-        val url = URL("$CATALOGUE_ORIGIN$path")
+        val origin = BuildConfig.NERDTUBE_API_BASE_URL.trimEnd('/')
+        if (origin.contains("YOUR-SUBDOMAIN") || !origin.startsWith("https://")) {
+            throw IOException("NerdTube API URL is not configured for this build.")
+        }
+        val url = URL("$origin$path")
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 10_000
@@ -117,8 +122,4 @@ class NerdTubeApiClient {
     private fun encode(value: String): String =
         URLEncoder.encode(value, Charsets.UTF_8.name())
 
-    private companion object {
-        // Replace with the assigned workers.dev hostname after the first Cloudflare setup.
-        const val CATALOGUE_ORIGIN = "https://nerdtube-api.YOUR-SUBDOMAIN.workers.dev"
-    }
 }
