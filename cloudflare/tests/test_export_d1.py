@@ -44,7 +44,7 @@ class ExportD1Tests(unittest.TestCase):
         with zipfile.ZipFile(self.archive, "w") as z:
             for name, records in (("videos.jsonl", videos), ("mentions.jsonl", mentions),
                                   ("related.jsonl", related)):
-                z.writestr(name, "\\n".join(json.dumps(x) for x in records) + "\\n")
+                z.writestr(name, "\n".join(json.dumps(x) for x in records) + "\n")
         self.output = self.root / "generated"
 
     def tearDown(self):

@@ -115,12 +115,16 @@ class HomeViewModel(private val repository: CatalogueRepository) : ViewModel() {
             }
             error = null
             try {
-                val page = repository.browse(
-                    sort = currentSort,
-                    area = currentArea,
-                    limit = PAGE_SIZE,
-                    offset = 0
-                )
+                val page = if (currentSort.isBlank() && currentArea.isBlank()) {
+                    repository.home(limit = PAGE_SIZE, offset = 0)
+                } else {
+                    repository.browse(
+                        sort = currentSort,
+                        area = currentArea,
+                        limit = PAGE_SIZE,
+                        offset = 0
+                    )
+                }
                 ensureActive()
                 videos = page.items
                 hasMore = page.hasMore
