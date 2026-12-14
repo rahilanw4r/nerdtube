@@ -12,6 +12,12 @@ on:
       - 'README.md'
   pull_request:
   workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "Deployed NerdTube Worker HTTPS URL (leave blank for compile-only CI)"
+        required: false
+        type: string
+        default: ""
 permissions:
   contents: read
 
@@ -44,7 +50,14 @@ jobs:
         with:
           gradle-version: "8.14.9"
       - name: Build debug APK, minified release APK and release bundle
-        run: ./gradlew assembleDebug assembleRelease bundleRelease
+        env:
+          NERDTUBE_API_BASE_URL: ${{ inputs.api_base_url }}
+        run: |
+          if [ -n "$NERDTUBE_API_BASE_URL" ]; then
+            ./gradlew assembleDebug assembleRelease bundleRelease "-PnerdtubeApiBaseUrl=$NERDTUBE_API_BASE_URL"
+          else
+            ./gradlew assembleDebug assembleRelease bundleRelease
+          fi
       - name: Verify no offline dataset is bundled in Android packages
         run: |
           set -euo pipefail
