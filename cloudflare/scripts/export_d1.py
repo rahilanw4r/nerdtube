@@ -139,7 +139,7 @@ def export(archive_path: Path, output_dir: Path, max_statements: int = 250) -> d
     files = writer.finish()
     manifest = {"videos": videos, "mentions": mentions, "related_edges": related,
                 "sql_files": len(files), "source_archive": archive_path.name}
-    (output_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\\n", encoding="utf-8")
+    (output_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return {**manifest, "output_dir": str(output_dir)}
 
 def main() -> None:
