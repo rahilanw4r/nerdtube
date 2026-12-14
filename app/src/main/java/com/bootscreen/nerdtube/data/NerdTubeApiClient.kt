@@ -10,9 +10,7 @@ import java.net.URLEncoder
 
 class ApiException(val statusCode: Int, message: String) : IOException(message)
 
-/**
- * Lightweight HTTP client for the NerdTube online catalogue.
- */
+/** Read-only client for the NerdTube Cloudflare catalogue API. */
 class NerdTubeApiClient {
 
     private val json = Json {
@@ -22,11 +20,11 @@ class NerdTubeApiClient {
     }
 
     suspend fun meta(): CatalogueMetaResponse {
-        val stats: HackerTubeStatsDto = getJson("/api/stats")
+        val stats: NerdTubeMetaDto = getJson("/v1/meta")
         return CatalogueMetaResponse(
-            videoCount = stats.videos,
-            mentionCount = stats.comments,
-            recommendersCount = stats.recommenders
+            videoCount = stats.videoCount,
+            mentionCount = stats.mentionCount,
+            recommendersCount = stats.recommendersCount
         )
     }
 
@@ -39,42 +37,46 @@ class NerdTubeApiClient {
     ): VideoPageResponse {
         val qs = buildString {
             append("?offset=").append(offset)
-            append("&n=").append(limit)
+            append("&limit=").append(limit.coerceIn(1, 50))
             if (sort.isNotBlank()) append("&sort=").append(encode(sort))
-            if (area.isNotBlank()) append("&area=").append(encode(area))
+            if (area.isNotBlank()) append("&topic=").append(encode(area))
             if (type.isNotBlank()) append("&type=").append(encode(type))
         }
-        val rows: List<HackerTubeVideoDto> = getJson("/api/list$qs")
+        val page: NerdTubeVideoPageDto = getJson("/v1/videos$qs")
         return VideoPageResponse(
-            items = rows.map { it.toVideoItem() },
-            hasMore = rows.size >= limit
+            items = page.items.map { it.toVideoItem() },
+            hasMore = page.hasMore
         )
     }
 
     suspend fun categories(): CategoriesResponse {
-        val areas: List<HackerTubeAreaDto> = getJson("/api/browse")
+        val response: NerdTubeCategoriesDto = getJson("/v1/categories")
         return CategoriesResponse(
-            contentTypes = DEFAULT_CONTENT_TYPES,
-            topics = areas.map { TopicCount(id = it.id, name = it.name, videoCount = it.count) }
+            contentTypes = response.contentTypes,
+            topics = response.topics.map {
+                TopicCount(id = it.id, name = it.name, videoCount = it.videoCount)
+            }
         )
     }
 
     suspend fun search(query: String): List<VideoItem> {
-        val response: HackerTubeSearchDto = getJson("/api/search?q=${encode(query)}")
-        return response.results.map { it.toVideoItem() }
+        val response: NerdTubeVideoPageDto =
+            getJson("/v1/search?q=${encode(query)}&limit=30&offset=0")
+        return response.items.map { it.toVideoItem() }
     }
 
     suspend fun videoDetail(vid: String): VideoDetailResponse {
-        val dto: HackerTubeVideoDetailDto = getJson("/api/video?vid=${encode(vid)}")
+        val dto: NerdTubeVideoDetailDto = getJson("/v1/videos/${encode(vid)}")
         return VideoDetailResponse(
             video = dto.video.toVideoItem(),
-            mentions = dto.comments.map { it.toMentionItem() }
+            mentions = dto.mentions.map { it.toMentionItem() }
         )
     }
 
     suspend fun relatedVideos(vid: String, limit: Int = 10): List<VideoItem> {
-        val rows: List<HackerTubeVideoDto> = getJson("/api/related?vid=${encode(vid)}&n=$limit")
-        return rows.map { it.toVideoItem() }
+        val response: NerdTubeRelatedDto =
+            getJson("/v1/videos/${encode(vid)}/related?limit=${limit.coerceIn(1, 20)}")
+        return response.items.map { it.toVideoItem() }
     }
 
     private suspend inline fun <reified T> getJson(path: String): T = withContext(Dispatchers.IO) {
@@ -91,7 +93,10 @@ class NerdTubeApiClient {
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
-                throw ApiException(code, "Server returned HTTP $code")
+                val message = runCatching {
+                    json.decodeFromString<NerdTubeErrorDto>(body).error
+                }.getOrNull() ?: "Server returned HTTP $code"
+                throw ApiException(code, message)
             }
             json.decodeFromString<T>(body)
         } finally {
@@ -103,9 +108,7 @@ class NerdTubeApiClient {
         URLEncoder.encode(value, Charsets.UTF_8.name())
 
     private companion object {
-        const val CATALOGUE_ORIGIN = "https://hackertube.org"
-        val DEFAULT_CONTENT_TYPES = listOf(
-            "talk", "lecture", "documentary", "course", "tutorial", "explainer", "demo", "interview"
-        )
+        // Replace with the assigned workers.dev hostname after the first Cloudflare setup.
+        const val CATALOGUE_ORIGIN = "https://nerdtube-api.YOUR-SUBDOMAIN.workers.dev"
     }
 }

@@ -44,31 +44,49 @@ data class MentionItem(
     val text: String = ""
 )
 
-data class TopicCount(
-    val id: String,
-    val name: String,
-    val videoCount: Int = 0
-)
-
+data class TopicCount(val id: String, val name: String, val videoCount: Int = 0)
 data class CategoriesResponse(
     val contentTypes: List<String> = emptyList(),
     val topics: List<TopicCount> = emptyList()
 )
-
-data class VideoPageResponse(
-    val items: List<VideoItem> = emptyList(),
-    val hasMore: Boolean = false
-)
-
-data class VideoDetailResponse(
-    val video: VideoItem,
-    val mentions: List<MentionItem> = emptyList()
-)
-
+data class VideoPageResponse(val items: List<VideoItem> = emptyList(), val hasMore: Boolean = false)
+data class VideoDetailResponse(val video: VideoItem, val mentions: List<MentionItem> = emptyList())
 data class CatalogueMetaResponse(
     val videoCount: Int = 0,
     val mentionCount: Int = 0,
     val recommendersCount: Int = 0
+)
+
+@Serializable
+internal data class NerdTubeErrorDto(val error: String = "Request failed")
+
+@Serializable
+internal data class NerdTubeMetaDto(
+    @SerialName("video_count") val videoCount: Int = 0,
+    @SerialName("mention_count") val mentionCount: Int = 0,
+    @SerialName("recommenders_count") val recommendersCount: Int = 0
+)
+
+@Serializable
+internal data class NerdTubeVideoPageDto(
+    val items: List<HackerTubeVideoDto> = emptyList(),
+    @SerialName("has_more") val hasMore: Boolean = false
+)
+
+@Serializable
+internal data class NerdTubeRelatedDto(val items: List<HackerTubeVideoDto> = emptyList())
+
+@Serializable
+internal data class NerdTubeCategoriesDto(
+    @SerialName("content_types") val contentTypes: List<String> = emptyList(),
+    val topics: List<NerdTubeTopicDto> = emptyList()
+)
+
+@Serializable
+internal data class NerdTubeTopicDto(
+    val id: String,
+    val name: String,
+    @SerialName("video_count") val videoCount: Int = 0
 )
 
 @Serializable
@@ -82,13 +100,14 @@ internal data class HackerTubeQuoteDto(
 internal data class HackerTubeHnDto(
     val mentions: Int = 0,
     val recommenders: Int = 0,
-    val first: String? = null,
-    val last: String? = null
+    @SerialName("first_year") val firstYear: Int? = null,
+    @SerialName("last_year") val lastYear: Int? = null
 )
 
 @Serializable
 internal data class HackerTubeVideoDto(
     val vid: String,
+    val url: String = "",
     val title: String = "",
     val channel: String = "",
     val published: String = "",
@@ -107,7 +126,7 @@ internal data class HackerTubeVideoDto(
 ) {
     fun toVideoItem(): VideoItem = VideoItem(
         vid = vid,
-        url = "https://www.youtube.com/watch?v=$vid",
+        url = url.ifBlank { "https://www.youtube.com/watch?v=$vid" },
         title = title,
         channel = channel,
         published = published,
@@ -122,8 +141,8 @@ internal data class HackerTubeVideoDto(
         quote = quote?.let { VideoQuote(text = it.text, hnCommentId = it.id, year = it.year) },
         hnMentions = hn?.mentions ?: 0,
         hnRecommenders = hn?.recommenders ?: 0,
-        hnFirstYear = hn?.first?.toIntOrNull(),
-        hnLastYear = hn?.last?.toIntOrNull(),
+        hnFirstYear = hn?.firstYear,
+        hnLastYear = hn?.lastYear,
         durationSeconds = durationSeconds,
         score = score
     )
@@ -132,6 +151,7 @@ internal data class HackerTubeVideoDto(
 @Serializable
 internal data class HackerTubeCommentDto(
     val id: Long = 0L,
+    @SerialName("hn_url") val hnUrl: String = "",
     val author: String = "",
     val ym: String = "",
     val story: String = "",
@@ -142,7 +162,9 @@ internal data class HackerTubeCommentDto(
 ) {
     fun toMentionItem(): MentionItem = MentionItem(
         hnCommentId = id,
-        hnUrl = if (id > 0L) "https://news.ycombinator.com/item?id=$id" else "",
+        hnUrl = hnUrl.ifBlank {
+            if (id > 0L) "https://news.ycombinator.com/item?id=$id" else ""
+        },
         author = author,
         month = ym,
         storyTitle = story,
@@ -154,29 +176,9 @@ internal data class HackerTubeCommentDto(
 }
 
 @Serializable
-internal data class HackerTubeVideoDetailDto(
+internal data class NerdTubeVideoDetailDto(
     val video: HackerTubeVideoDto,
-    val comments: List<HackerTubeCommentDto> = emptyList()
-)
-
-@Serializable
-internal data class HackerTubeSearchDto(
-    val weak: Boolean = false,
-    val results: List<HackerTubeVideoDto> = emptyList()
-)
-
-@Serializable
-internal data class HackerTubeAreaDto(
-    val id: String,
-    val name: String,
-    val count: Int = 0
-)
-
-@Serializable
-internal data class HackerTubeStatsDto(
-    val videos: Int = 0,
-    val comments: Int = 0,
-    val recommenders: Int = 0
+    val mentions: List<HackerTubeCommentDto> = emptyList()
 )
 
 fun formatDuration(totalSeconds: Int): String {
@@ -184,11 +186,8 @@ fun formatDuration(totalSeconds: Int): String {
     val hours = totalSeconds / 3600
     val minutes = (totalSeconds % 3600) / 60
     val seconds = totalSeconds % 60
-    return if (hours > 0) {
-        "%d:%02d:%02d".format(hours, minutes, seconds)
-    } else {
-        "%d:%02d".format(minutes, seconds)
-    }
+    return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds)
+    else "%d:%02d".format(minutes, seconds)
 }
 
 fun formatViews(views: Long): String {
