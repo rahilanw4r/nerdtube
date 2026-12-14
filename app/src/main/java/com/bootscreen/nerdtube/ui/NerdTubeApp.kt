@@ -422,11 +422,7 @@ fun NerdTubeApp(
                 }
             }
 
-            AnimatedVisibility(
-                visible = playerState.isPlayerExpanded && playerState.currentVideo != null,
-                enter = slideInVertically(initialOffsetY = { it / 3 }) + fadeIn(tween(180)),
-                exit = slideOutVertically(targetOffsetY = { it / 3 }) + fadeOut(tween(150))
-            ) {
+            if (playerState.isPlayerExpanded && playerState.currentVideo != null) {
                 DetailScreen(
                     repository = repository,
                     dao = dao,

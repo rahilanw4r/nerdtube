@@ -2,16 +2,13 @@ package com.bootscreen.nerdtube.player
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -87,16 +84,6 @@ class PlayerController(
     private var sleepTimerJob: Job? = null
     private var readyTimeoutJob: Job? = null
 
-    private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private var focusRequest: AudioFocusRequest? = null
-    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
-        when (change) {
-            AudioManager.AUDIOFOCUS_LOSS,
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> pause()
-            AudioManager.AUDIOFOCUS_GAIN -> play()
-        }
-    }
-
     private val mediaSession = MediaSession(appContext, "NerdTubeMediaSession").apply {
         setCallback(object : MediaSession.Callback() {
             override fun onPlay() = play()
@@ -116,6 +103,11 @@ class PlayerController(
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWebView(): WebView {
         return WebView(appContext).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
             setBackgroundColor(android.graphics.Color.BLACK)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -345,7 +337,6 @@ class PlayerController(
     }
 
     fun play() {
-        requestAudioFocus()
         evalJs("if (window.ntPlayer && window.ntPlayer.playVideo) window.ntPlayer.playVideo();")
     }
 
@@ -405,7 +396,7 @@ class PlayerController(
 
     fun release() {
         sleepTimerJob?.cancel()
-        abandonAudioFocus()
+        readyTimeoutJob?.cancel()
         mediaSession.release()
         webView?.destroy()
         webView = null
@@ -423,7 +414,6 @@ class PlayerController(
             }
             return
         }
-        requestAudioFocus()
         updateMediaSessionMetadata(video)
         lastSavedSecond = -10
         readyTimeoutJob = scope.launch {
@@ -485,23 +475,6 @@ class PlayerController(
         mainHandler.post {
             webView?.evaluateJavascript(script, null)
         }
-    }
-
-    private fun requestAudioFocus() {
-        val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
-            .build()
-        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-            .setAudioAttributes(attrs)
-            .setOnAudioFocusChangeListener(audioFocusListener)
-            .build()
-        focusRequest = req
-        audioManager.requestAudioFocus(req)
-    }
-
-    private fun abandonAudioFocus() {
-        focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
     }
 
     private fun updateMediaSessionMetadata(video: VideoItem) {

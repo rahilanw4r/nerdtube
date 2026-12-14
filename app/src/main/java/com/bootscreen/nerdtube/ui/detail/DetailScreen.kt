@@ -205,6 +205,8 @@ fun DetailScreen(
                     runCatching {
                         playerController.getOrCreateWebView().also { wv ->
                             (wv.parent as? ViewGroup)?.removeView(wv)
+                            wv.onResume()
+                            wv.resumeTimers()
                         }
                     }.getOrElse {
                         android.view.View(ctx).apply { setBackgroundColor(android.graphics.Color.BLACK) }
