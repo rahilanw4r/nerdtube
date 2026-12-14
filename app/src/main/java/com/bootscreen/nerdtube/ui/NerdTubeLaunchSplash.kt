@@ -1,5 +1,8 @@
 package com.bootscreen.nerdtube.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -8,15 +11,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.launchInComposition
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -28,19 +30,25 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bootscreen.nerdtube.R
+import kotlinx.coroutines.launch
 
 @Composable
 fun NerdTubeLaunchSplash() {
-    val logoScale by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 360f),
-        label = "splashLogoScale"
-    )
-    val logoAlpha by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.tween(520),
-        label = "splashLogoAlpha"
-    )
+    val logoScale = remember { Animatable(0.72f) }
+    val logoAlpha = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        launch {
+            logoScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.62f, stiffness = 360f)
+            )
+        }
+        logoAlpha.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 520)
+        )
+    }
 
     Box(
         modifier = Modifier
@@ -54,8 +62,7 @@ fun NerdTubeLaunchSplash() {
                 .background(
                     Brush.radialGradient(
                         colors = listOf(Color(0x66E5092F), Color(0x00E5092F))
-                    ),
-                    shape = RoundedCornerShape(50)
+                    )
                 )
         )
         Box(
@@ -65,8 +72,7 @@ fun NerdTubeLaunchSplash() {
                 .background(
                     Brush.radialGradient(
                         colors = listOf(Color(0x55E5092F), Color(0x00E5092F))
-                    ),
-                    shape = RoundedCornerShape(50)
+                    )
                 )
         )
 
@@ -83,9 +89,9 @@ fun NerdTubeLaunchSplash() {
                 modifier = Modifier
                     .size(150.dp)
                     .graphicsLayer {
-                        scaleX = logoScale
-                        scaleY = logoScale
-                        alpha = logoAlpha
+                        scaleX = logoScale.value
+                        scaleY = logoScale.value
+                        alpha = logoAlpha.value
                     }
             )
             Text(
