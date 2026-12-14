@@ -41,3 +41,17 @@ Run the same workflow with **Import the pinned catalogue into D1** disabled. Thi
 - `GET /v1/videos/{vid}/related`
 
 The Worker is read-only. Likes, Watch Later, History, playlists, and preferences remain on the Android device.
+
+## Pointing Android builds at the deployed API
+
+After the deployment workflow succeeds, copy the Worker URL shown in its deploy output. It will look like `https://nerdtube-api.<your-subdomain>.workers.dev`.
+
+Pass that URL as a Gradle property when building Android:
+
+```bash
+./gradlew assembleDebug -PnerdtubeApiBaseUrl=https://nerdtube-api.<your-subdomain>.workers.dev
+```
+
+For a release build, use the same property with `assembleRelease bundleRelease`. Do not add a trailing slash. The Android app rejects an unconfigured placeholder URL and only accepts HTTPS.
+
+The default GitHub CI build intentionally uses a placeholder until a real Worker URL exists. It verifies compilation and packaging, not live API connectivity.
