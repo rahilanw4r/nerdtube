@@ -1,0 +1,101 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.9.0)"
+        required: true
+        type: string
+        default: "v0.9.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.9"
+
+      - name: Run unit tests and Android lint
+        run: ./gradlew testDebugUnitTest lintRelease
+
+      - name: Build debug and release APKs
+        run: ./gradlew assembleDebug assembleRelease
+
+      - name: Prepare release APK assets
+        id: prepare
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+          mkdir -p release-assets
+          DEBUG_APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          RELEASE_UNSIGNED="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$DEBUG_APK"
+          test -n "$RELEASE_UNSIGNED"
+
+          cp "$DEBUG_APK" "release-assets/nerdtube-${TAG}-debug.apk"
+
+          APKSIGNER="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner | sort -V | tail -n 1)"
+          if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "$APKSIGNER" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > release.jks
+            "$APKSIGNER" sign \
+              --ks release.jks \
+              --ks-pass "pass:${KEYSTORE_PASSWORD}" \
+              --ks-key-alias "${KEY_ALIAS}" \
+              --key-pass "pass:${KEY_PASSWORD}" \
+              --out "release-assets/nerdtube-${TAG}.apk" \
+              "$RELEASE_UNSIGNED"
+            rm -f release.jks
+          else
+            # Fallback to debug-signed minified release APK if release keystore secrets are not set
+            if [ -n "$APKSIGNER" ]; then
+              keytool -genkeypair -v -keystore ci-debug.jks -storepass android \
+                -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+                -validity 10000 -dname "CN=NerdTube CI,O=BootScreen Labs,C=US"
+              "$APKSIGNER" sign \
+                --ks ci-debug.jks \
+                --ks-pass pass:android \
+                --ks-key-alias androiddebugkey \
+                --key-pass pass:android \
+                --out "release-assets/nerdtube-${TAG}.apk" \
+                "$RELEASE_UNSIGNED"
+              rm -f ci-debug.jks
+            else
+              cp "$DEBUG_APK" "release-assets/nerdtube-${TAG}.apk"
+            fi
+          fi
+
+          (cd release-assets && sha256sum *.apk > SHA256SUMS.txt)
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.prepare.outputs.tag }}
+          name: "NerdTube ${{ steps.prepare.outputs.tag }}"
+          generate_release_notes: true
+          files: release-assets/*

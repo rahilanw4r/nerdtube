@@ -1,7 +1,11 @@
 # Preserve useful line information in obfuscated crash reports.
--keepattributes SourceFile,LineNumberTable
+-keepattributes SourceFile,LineNumberTable,*Annotation*
 -renamesourcefileattribute SourceFile
 
-# No broad application keep rules are currently required:
-# Room and Kotlin serialization use generated implementations, and the player
-# uses Android WebView without a JavaScript bridge.
+# Keep @JavascriptInterface methods on PlayerController.PlayerJsBridge in minified release builds.
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keepclassmembers class com.bootscreen.nerdtube.player.PlayerController$PlayerJsBridge {
+    *;
+}

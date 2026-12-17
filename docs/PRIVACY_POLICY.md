@@ -1,45 +1,44 @@
 # NerdTube Privacy Policy
 
-**Effective date:** 13 December 2026
+**Effective date:** 17 December 2026
 
-NerdTube is an offline-first video discovery application. This policy describes information handled by the app and by third-party services used to display video thumbnails and playback.
+NerdTube is a privacy-first, account-free educational video discovery application. This policy describes how information is handled by the app and by third-party services used to display video thumbnails and playback.
 
-## Information handled by NerdTube
+## Information Handled by NerdTube
 
-NerdTube does not require an account. The app does not operate a developer backend and does not include advertising SDKs, analytics SDKs, or developer-operated tracking.
+NerdTube does not require an account or sign-in. The app does not include advertising SDKs, analytics SDKs, or developer-operated user tracking, and does not upload your personal viewing activity to any server.
 
-The following information is stored locally on your device:
-- Videos you like.
-- Videos you save to Watch later.
-- Your local watch history.
-- The bundled HackerTube catalogue and its recommendation metadata.
+The following information is stored strictly locally on your device in Room and `SharedPreferences`:
+- Videos you like and videos saved to Watch later.
+- Your local learning playlists and queue.
+- Your local watch history and playback resume positions.
+- Your local search history and hidden recommendation preferences.
+- Your app appearance and playback settings.
 
-These local records are used to populate your Library and calculate on-device video recommendations. They are not uploaded to NerdTube servers.
+You can pause watch/search history or clear any of this local data at any time in **Settings → Privacy**.
 
-## Third-party services
+## Online Catalogue & Third-Party Services
 
-NerdTube loads video thumbnails from YouTube image hosts and plays videos using YouTube's privacy-enhanced embedded player. When you load a thumbnail or play a video, your device connects to Google/YouTube infrastructure. Those services may receive technical information such as your IP address, device/browser information, and playback interactions, and may use cookies or similar technologies according to their own policies.
+NerdTube fetches public video metadata, categories, search results, and related-video lists from its online catalogue API (`https://nerdtube-api.rahilanw4r.workers.dev`) without sending personal identifiers or account credentials.
 
-NerdTube can also open a video or Hacker News discussion in an external app or browser when you choose the corresponding link. The destination service then handles the connection under its own privacy policy.
+NerdTube loads video thumbnails from YouTube image hosts and plays videos using YouTube's official embedded player (`iframe_api`). When you load thumbnails or play a video, your device connects directly to Google/YouTube infrastructure. Those services may receive technical information such as your IP address, device/browser information, and playback interactions, and may use cookies or similar technologies under their own policies.
+
+NerdTube can also open a video in an external app or browser when you tap **Open in YouTube** or **Share**.
 
 Review Google's privacy policy at https://policies.google.com/privacy and YouTube's privacy information at https://www.youtube.com/howyoutubeworks/our-commitments/protecting-user-data/.
 
 ## Permissions
 
-NerdTube requests internet access to load thumbnails and display the YouTube embedded player. It does not request access to contacts, location, microphone, camera, or files for its core features.
+NerdTube requests only `INTERNET` permission to fetch the online catalogue, load thumbnails, and stream videos via the embedded YouTube player. It does not request access to contacts, location, microphone, camera, or device storage.
 
-## Data retention and deletion
+## Data Retention and Deletion
 
-Your likes, Watch later entries, and watch history remain in the app's local database until you remove them, clear watch history, or uninstall the app. Uninstalling the app removes its app-specific local data. NerdTube disables Android app-data backup and device-to-device data extraction for its app data.
+Your likes, Watch later entries, playlists, search history, and watch history remain in the app's local database until you remove them, clear them in **Settings → Privacy**, or uninstall the app. NerdTube disables Android cloud backup and device-to-device data extraction for its app data.
 
 ## Children
 
-NerdTube is a general-audience video discovery tool and is not designed specifically for children. Parents and guardians should supervise children's use of third-party video services.
+NerdTube is a general-audience educational video discovery tool and is not designed specifically for children. Parents and guardians should supervise children's use of third-party video services.
 
-## Changes
+## Contact
 
-This policy may be updated if app functionality or third-party integrations change. The effective date above will be revised when a new version is published.
-
-## Developer contact
-
-Before publishing, the developer must add a monitored support/privacy contact address to the Google Play listing. Privacy questions can then be sent to that published address.
+For privacy or security questions, contact the maintainer via GitHub Issues at https://github.com/rahilanw4r/nerdtube/issues or Telegram at https://t.me/RahilAnw4r.
